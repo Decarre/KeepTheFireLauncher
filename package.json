@@ -1,6 +1,6 @@
 {
   "name": "easylauncher",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "EasyLauncher desktop game launcher",
   "main": "main.js",
   "scripts": {
@@ -8,6 +8,10 @@
     "test:native-speed": "node scripts/test-native-speed.js",
     "start": "node scripts/start.js",
     "check": "node scripts/check.js",
+    "check:staged": "node scripts/check-staged.js",
+    "verify:package": "node scripts/verify-release.js",
+    "lint:cache": "npx --yes eslint@9.22.0 --config scripts/cache-eslint.config.cjs src/main/animation-cache.js src/main/effect-assist.js src/main/battle-assets.js src/main/ninja-pins.js src/renderer/animation-library.js tests/animation-cache.test.js tests/effect-assist.test.js tests/ninja-pins.test.js scripts/check-staged.js scripts/verify-release.js",
+    "format:cache": "npx --yes prettier@3.5.3 --write --print-width 110 --single-quote --trailing-comma es5 --end-of-line crlf src/main/animation-cache.js src/main/effect-assist.js src/main/battle-assets.js src/main/ninja-pins.js src/renderer/animation-library.js tests/animation-cache.test.js tests/effect-assist.test.js tests/ninja-pins.test.js scripts/check-staged.js scripts/verify-release.js",
     "test": "node --test tests/*.test.js",
     "build": "node scripts/build.js",
     "build:dir": "node scripts/build.js --dir",

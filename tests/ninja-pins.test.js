@@ -15,7 +15,7 @@ function storeFor(t) {
   return new NinjaPins(path.join(dir, 'ninja-pins.json'));
 }
 
-test('ninja pin order persists separately for every role and formation', t => {
+test('ninja pin order persists separately for every role and formation', (t) => {
   const store = storeFor(t);
   store.set('12345678:88', 0, 42, true);
   store.set('12345678:88', 0, 21, true);
@@ -31,7 +31,7 @@ test('ninja pin order persists separately for every role and formation', t => {
   assert.deepEqual(new NinjaPins(store.file).read('12345678:88'), { 0: [21] });
 });
 
-test('turning pinning off persists independently and retains the stored formation lists', t => {
+test('turning pinning off persists independently and retains the stored formation lists', (t) => {
   const store = storeFor(t);
   const settingsFile = path.join(path.dirname(store.file), 'settings.json');
   const settings = new Settings(settingsFile);
@@ -46,21 +46,33 @@ test('turning pinning off persists independently and retains the stored formatio
   assert.deepEqual(new NinjaPins(store.file).read('12345678:88'), { 0: [42] });
 });
 
-test('pin messages are bound to the authenticated game frame', async t => {
+test('pin messages are bound to the authenticated game frame', async (t) => {
   const store = storeFor(t);
-  const frames = new Map([1, 2].map(id => [id, vm.createContext({
-    window: {}, URL, location: { href: 'https://game.huoying.qq.com/main.html?sServerID=' + (id === 1 ? 88 : 89) }
-  })]));
-  const api = { async sendCommand(method, options) {
-    const frame = frames.get(options.contextId || options.executionContextId);
-    if (method === 'Runtime.addBinding') {
-      frame.window[options.name] = payload => bridge.onMessage('Runtime.bindingCalled', {
-        name: options.name, executionContextId: options.executionContextId, payload
-      });
-      return {};
-    }
-    return { result: { value: vm.runInContext(options.expression, frame) } };
-  } };
+  const frames = new Map(
+    [1, 2].map((id) => [
+      id,
+      vm.createContext({
+        window: {},
+        URL,
+        location: { href: 'https://game.huoying.qq.com/main.html?sServerID=' + (id === 1 ? 88 : 89) },
+      }),
+    ])
+  );
+  const api = {
+    async sendCommand(method, options) {
+      const frame = frames.get(options.contextId || options.executionContextId);
+      if (method === 'Runtime.addBinding') {
+        frame.window[options.name] = (payload) =>
+          bridge.onMessage('Runtime.bindingCalled', {
+            name: options.name,
+            executionContextId: options.executionContextId,
+            payload,
+          });
+        return {};
+      }
+      return { result: { value: vm.runInContext(options.expression, frame) } };
+    },
+  };
   const bridge = new NinjaPinsBridge(api, () => {});
   await bridge.bind(store, '12345678', '88', frames.keys());
   assert.equal(frames.get(2).window.easySetNinjaPin, undefined);
@@ -79,7 +91,32 @@ test('ninja pin patch preserves the existing ninja practice hook and rejects unk
   const patched = readActivityCode(patchNinjaPins(data));
   assert.equal(original.symbols, patched.symbols);
   assert.equal(patched.code.length, original.code.length + 1);
-  assert(patched.code.some(entry => entry.data.includes(Buffer.from('EasyLauncher.filteredPractice\0'))));
-  assert(patched.code.some(entry => entry.data.includes(Buffer.from('KeepTheFireLauncher.ninjaPins\0'))));
+  assert(patched.code.some((entry) => entry.data.includes(Buffer.from('EasyLauncher.filteredPractice\0'))));
+  assert(patched.code.some((entry) => entry.data.includes(Buffer.from('KeepTheFireLauncher.ninjaPins\0'))));
   assert.equal(patchNinjaPins(Buffer.concat([data, Buffer.alloc(1)])), null);
+});
+
+test('late game frames bind once and failed bindings can recover', async (t) => {
+  const store = storeFor(t);
+  let calls = 0;
+  const bridge = new NinjaPinsBridge(
+    {
+      async sendCommand(method) {
+        if (method === 'Runtime.evaluate') return { result: { value: ++calls > 1 } };
+      },
+    },
+    () => {}
+  );
+  await bridge.bind(store, '12345678', '88', []);
+  await bridge.bind(store, '12345678', '88', [5]);
+  assert.equal(bridge.contexts.size, 0);
+  await Promise.all([bridge.ensure(5), bridge.ensure(5)]);
+  assert.equal(bridge.contexts.size, 1);
+  await bridge.ensure(5);
+  assert.equal(calls, 2);
+  bridge.onMessage('Runtime.executionContextDestroyed', { executionContextId: 5 });
+  assert.equal(bridge.contexts.size, 0);
+  bridge.reset();
+  await bridge.ensure(6);
+  assert.equal(calls, 2);
 });

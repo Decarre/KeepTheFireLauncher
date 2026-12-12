@@ -722,9 +722,10 @@ function start({ app, paths, settings, resource }) {
       if (recorder !== service) throw new Error('鼠标记忆已关闭');
       return { ...service.state(guest), savedId };
     });
-    handle('animation-library', (event, action, id) => {
+    handle('animation-library', (event, action, id, token) => {
       if (BrowserWindow.fromWebContents(event.sender) !== launcher) throw new Error('请在首页管理动画');
-      return animations.manage(action,id);
+      if (['clear','delete','unused'].includes(action) && typeof token!=='string') throw Error('请先确认清理内容');
+      return animations.manage(action,id,token);
     });
     handle('video-library', (event, action, group, id) => {
       if (!learned || BrowserWindow.fromWebContents(event.sender) !== launcher) throw new Error('请在首页管理视频');
@@ -757,8 +758,7 @@ function start({ app, paths, settings, resource }) {
     on('launcher-minimize', () => launcher && launcher.minimize());
     on('launcher-close', () => launcher && launcher.close());
     on('launch-game', event => {
-      if (BrowserWindow.fromWebContents(event.sender) !== launcher) return;
-      createGame(accounts.startupAccountIds(settings.get('startupTarget')));
+      if (BrowserWindow.fromWebContents(event.sender) === launcher) createGame();
     });
     on('min-window', event => BrowserWindow.fromWebContents(event.sender).minimize());
     on('max-window', event => { const win = BrowserWindow.fromWebContents(event.sender); win.isMaximized() ? win.unmaximize() : win.maximize(); });
@@ -997,7 +997,11 @@ function start({ app, paths, settings, resource }) {
     showLauncher = () => quitting ? null : originalShow();
     const launch = easyplusplus.request(process.argv);
     if (launch) await launchAutomation(launch);
-    else showLauncher();
+    else {
+      const initialAccountIds = accounts.startupAccountIds(settings.get('startupTarget'));
+      if (initialAccountIds.length) createGame(initialAccountIds);
+      else showLauncher();
+    }
     log(app.getName() + ' 已启动；数据目录位于程序目录内');
   }).catch(error => { dialog.showErrorBox(app.getName() + ' 无法启动', error.message); app.exit(1); });
 }

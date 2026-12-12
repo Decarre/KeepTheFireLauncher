@@ -116,7 +116,16 @@ package {
     } catch (noMembers:Error) {}
    }
    if (!members.length || members.length>9) return json({status:"waiting",stage:"formation"});
-   for each (var unit:Object in members) key += ":"+unit.id+"-"+unit.fashionId+"-"+unit.majorSpecialSkill;
+   for each (var unit:Object in members) {
+    key += ":"+unit.id+"-"+unit.fashionId+"-"+unit.majorSpecialSkill;
+    if (skillReady) {
+     try {
+      var signature:Object=unit.ninjaSkillCFG;
+      key += "-"+unit.beastKathaSkillId;
+      if (signature) key += "/"+signature.specials+"/"+signature.normals+"/"+signature.skills;
+     } catch(noSignature:Error) { key += "/pending"; }
+    }
+   }
    if (lastAssetKey == key && lastAssetSnapshot.length) {
     if (previous == key) return json({status:"same",health:assist ? effectHealth(app,skillReady ? effects : null) : null});
     return lastAssetSnapshot;
@@ -191,7 +200,18 @@ package {
    for each (var file:String in ["battleRoleCommondRes","bitmapShare","vectorgraphShare","fightOverText"])
     animationFile(files,"assets/battle/share/"+file+".swf",shared);
    rows.push({id:"shared",name:"公共战斗资源",files:shared});
-   if (assist) { trackedEffects.sortOn("priority",Array.NUMERIC); trackedEffects=trackedEffects.slice(0,128); }
+   if (assist) {
+    trackedEffects.sortOn("priority",Array.NUMERIC);
+    var unique:Array=[];
+    var seenIds:Object={};
+    for each (var tracked:Object in trackedEffects) {
+     if (seenIds[tracked.id]) continue;
+     seenIds[tracked.id]=true;
+     unique.push(tracked);
+     if (unique.length>=128) break;
+    }
+    trackedEffects=unique;
+   }
    lastAssetSnapshot=json({status:"ok",key:key,skillReady:skillReady,version:String(app.globelInfo.version),rows:rows});
    lastAssetKey=key;
    return lastAssetSnapshot;
@@ -199,7 +219,14 @@ package {
 
   public static function run(action:String,value:String=""):String {
    try {
-    var app:Object=cls("base.ApplicationData")["singleton"];if(action=="animationRoster" || action=="effectAssist")return animationRoster(app,value,action=="effectAssist");var b:Object=app.getModel(cls("def.ModelDef")["BATTLE"]);
+    var app:Object=cls("base.ApplicationData")["singleton"];
+    if (action=="effectHealth") {
+     if (!lastAssetKey.length || value!=lastAssetKey) return json({status:"refresh"});
+     if (!trackedEffects.length) return json({status:"same",health:null});
+     var config:Class=cls("com.tencent.morefun.naruto.plugin.motion.manager.effect.data.EffectConfig");
+     return json({status:"same",health:effectHealth(app,config)});
+    }
+    if(action=="animationRoster" || action=="effectAssist")return animationRoster(app,value,action=="effectAssist");var b:Object=app.getModel(cls("def.ModelDef")["BATTLE"]);
     if(action=="watch"){
      if(!watched){
       if(!b)return json({status:"unsupported"});

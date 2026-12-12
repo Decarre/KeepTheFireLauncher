@@ -9,8 +9,8 @@
 <label>主题跟随系统<input id="followSystem" type="checkbox"></label>
 <label>外观模式<select id="theme"></select></label>
 <label>游戏入口<select id="gameEntry"><option value="qqgame">QQ 游戏</option><option value="official">游戏官网</option></select></label>
-<label>默认启动<select id="startupTarget" aria-describedby="startupTargetHint" disabled><option value="">手动选择账号</option></select></label>
-<small id="startupTargetHint" class="hint">点击「启动游戏」时打开选定的账号或分组。</small>
+<label>默认启动<select id="startupTarget" aria-describedby="startupTargetHint" disabled><option value="">不自动启动</option></select></label>
+<small id="startupTargetHint" class="hint">下次打开启动器时生效。</small>
 <label>标签栏位置<select id="tabDisplayMode"><option value="taskbar">顶栏</option><option value="sidebar">侧栏</option></select></label>
 <label>Flash 内核<select id="flashChoice"><option value="system">内置 34</option><option value="bundled">内置 32</option></select></label>
 <label>Flash 渲染模式<select id="flashRenderMode"><option value="auto">跟随游戏网页</option><option value="direct">Direct</option><option value="gpu">GPU</option></select></label>
@@ -71,20 +71,32 @@
 <progress id="animUsage" aria-label="战斗动画磁盘占用" max="100" value="0"></progress>
 <p id="animNote" role="status"></p>
 </div>
-<label>缓存己方上阵忍者<input id="animationCache" type="checkbox"></label>
-<label>技能特效加载修复<input id="animationAssist" type="checkbox"></label>
-<p class="hint">关闭全队缓存时生效。优先准备全屏特写和多段技能，战斗中检查缺失的特效。首次识别需要游戏加载技能配置。</p>
+<label>战斗动画优化<select id="animationMode">
+<option value="off">关闭优化</option>
+<option value="assist">智能特效修复（推荐）</option>
+<option value="full">完整战斗动画缓存</option>
+</select></label>
+<div id="animAssistOptions" hidden>
+<p class="hint">优先预读己方全屏特写和多段技能，使用浏览器缓存。首次识别需等待技能配置加载。</p>
+<label>特效检查间隔<select id="animationHealthMS" data-number><option value="1000">1 秒</option><option value="2000">2 秒</option></select></label>
+<label>预读失败重试<select id="animationRetries" data-number><option value="0">关闭</option><option value="1">1 次</option><option value="2">2 次</option><option value="3">3 次</option></select></label>
+<p class="hint">按 2 秒、10 秒、30 秒依次延迟重试。下方清理仅作用于完整模式的磁盘文件。</p>
+</div>
+<div id="animFullOptions" hidden>
 <label>包含技能特效<input id="animationEffects" type="checkbox"></label>
 <label>包含公共战斗资源<input id="animationShared" type="checkbox"></label>
 <label>异步预加载<input id="animationPreload" type="checkbox"></label>
 <p class="hint">仅下载能识别的动作和特效，按游戏版本更新。关闭预加载后，仍可按需读取磁盘缓存。</p>
+</div>
 <details id="animTuning"><summary>容量与加载速度</summary>
+<div id="animStorage">
 <form id="animCap"><label>磁盘上限（MB）<input id="animMB" type="number" min="64" max="102400" step="1" required></label><button>保存</button></form>
 <label>预读内存上限<select id="animationMemoryMB" data-number><option value="8">8 MB</option><option value="16">16 MB</option><option value="24">24 MB</option><option value="32">32 MB</option><option value="48">48 MB</option><option value="64">64 MB</option></select></label>
 <label>准备顺序<select id="animationPriority"><option value="role">角色动作优先</option><option value="effect">技能特效优先</option><option value="small">小文件优先</option></select></label>
+</div>
 <label>阵容检测间隔<select id="animationScanMS" data-number><option value="2000">2 秒</option><option value="4500">4.5 秒</option><option value="10000">10 秒</option><option value="30000">30 秒</option></select></label>
 <label>文件下载间隔<select id="animationIntervalMS" data-number><option value="0">连续下载</option><option value="150">150 毫秒</option><option value="500">500 毫秒</option><option value="1000">1 秒</option></select></label>
-<p class="hint">每次只下载一个文件。多开时可调低预读上限，延长检测和下载间隔。磁盘满额后暂停新增。</p>
+<p class="hint">多开时可延长检测和下载间隔。完整模式的磁盘用量达到上限后暂停新增。</p>
 </details>
 <div class="actions"><button id="animRefresh">刷新</button><button id="animUnused">清理未上阵</button><button id="animClear">清空未锁定</button></div>
 <div id="animRows"></div>

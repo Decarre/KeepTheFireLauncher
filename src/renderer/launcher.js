@@ -99,7 +99,7 @@ async function initialize() {
     const value = state.settings.startupTarget;
     const groups = [['分组', startupTargets.groups], ['账号', startupTargets.accounts]];
     const selected = [...startupTargets.groups, ...startupTargets.accounts].find(target => target.value === value);
-    startupTarget.replaceChildren(new Option('手动选择账号', ''));
+    startupTarget.replaceChildren(new Option('不自动启动', ''));
     for (const [label, targets] of groups) {
       if (!targets.length) continue;
       const group = document.createElement('optgroup');
@@ -115,8 +115,7 @@ async function initialize() {
     startupTarget.value = value;
     startupTarget.title = startupTarget.selectedOptions[0]?.textContent || '';
     startupHint.textContent = value && !selected ? '原选择已删除，请重新选择。' :
-      selected && !selected.available ? '该选项暂无可用的登录记录，启动后可手动选择账号。' :
-      '点击「启动游戏」时打开选定的账号或分组。';
+      selected && !selected.available ? '该选项暂无可用登录凭证，保存登录后可自动进入。' : '下次打开启动器时生效。';
   }
   showStartupTargets();
   startupTarget.disabled = false;
@@ -197,6 +196,7 @@ async function initialize() {
       catch (error) { if (input.type === 'checkbox') input.checked = previous; else input.value = previous; showError(error); }
       finally {
         input.disabled = false;
+        if (key.startsWith('animation')) document.dispatchEvent(new Event('animation-settings-updated'));
         theme.disabled = state.settings.followSystem;
         if (key === 'startupTarget') showStartupTargets();
         syncRenderChoice();

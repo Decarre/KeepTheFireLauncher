@@ -446,6 +446,9 @@ class PlayerVisibility {
           const results = response.result && response.result.value;
           if (revision === this.revision && this.contexts.has(contextId) && Array.isArray(results) && results.includes('player-ready')) {
             this.readyContexts.add(contextId);
+            if (this.potionGameContexts.has(contextId) && this.ninjaPins.profile) {
+              void this.ninjaPins.ensure(contextId);
+            }
             const gameConfirmed = !this.waitForLogin || this.loginConfirmed;
             if (this.featureAttempts < 20 && (gameConfirmed || this.fpsVisible || this.featureContexts.get(contextId)?.fps)) {
               try { if (!await this.syncFeatureWatches(contextId, gameConfirmed)) featuresPending = true; }

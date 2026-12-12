@@ -8,7 +8,7 @@ const defaults = Object.freeze({ theme: 'light', followSystem: true, flashChoice
   gameRenderDensity: 'auto', gameFrameRate: 0, isolateMapPlayers: true, mapPlayersHidden: false, speedMode: 'tab', speedToggleRate: 10, shortcuts: shortcutKeys.defaults, autoEightGates: true, autoDamo: false,
   autoNinjaJigsaw: false, weaponTrainingAssist: true, autoMerchantPotions: false, autoOnlineGifts: false, dailyTasks: true, meowQuizAssist: true, mailAssist: true, battleReplayCapture: true, fragmentDetails: true, fashionFilters: true, assistLevels: true, autoFairyActivity: false, recordPotionGains: false, operationRecording: true, easyPlusPlusMode: false, skipUsageNotice: false,
   skillTooltipScroll: true, combatChangeDetails: true, battleStatusDisplay: true, shopAutoPurchase: true, missionCardsAssist: true, autoFestivalGifts: true, tabDisplayMode: 'taskbar', h264Cache: true, autoVideoCache: false, videoLimitMB: 3072, animationCache: false, animationAssist: false, animationShared: true, animationPreload: true, animationLimitMB: 1024,
-  animationMemoryMB: 24, animationScanMS: 4500, animationIntervalMS: 150, animationEffects: true, animationPriority: 'role',
+  animationRetries: 3, animationHealthMS: 1000, animationMemoryMB: 24, animationScanMS: 4500, animationIntervalMS: 150, animationEffects: true, animationPriority: 'role',
   forceGpu: true, softwareRender: false, gameEntry: 'qqgame', startupTarget: '', ninjaPins: true, muted: false, audioVolume: 100 });
 const renderDensityDefaultsVersion = 3;
 const speedModeDefaultsVersion = 1;
@@ -41,7 +41,7 @@ function normalize(key, value) {
     if (typeof value !== 'boolean') throw new Error('设置值必须是布尔值');
     return value;
   }
-  const choices = { animationMemoryMB:[8,16,24,32,48,64], animationScanMS:[2000,4500,10000,30000],
+  const choices = { animationRetries:[0,1,2,3], animationHealthMS:[1000,2000], animationMemoryMB:[8,16,24,32,48,64], animationScanMS:[2000,4500,10000,30000],
     animationIntervalMS:[0,150,500,1000], animationPriority:['role','effect','small'], speedMode: ['global', 'tab'], theme: Object.keys(THEMES), flashChoice: ['system', 'bundled'],
     flashRenderMode: ['direct', 'gpu', 'auto'], flashQuality: ['low', 'medium', 'high'], gameFrameRate: [0, 60],
     gameEntry: ['official', 'qqgame'], tabDisplayMode: ['taskbar', 'sidebar'] };
@@ -63,6 +63,7 @@ class Settings {
       for (const key of Object.keys(defaults)) {
         if (key in saved) { try { this.values[key] = normalize(key, saved[key]); } catch (_) {} }
       }
+      if (this.values.animationCache) this.values.animationAssist = false;
       if (['night', 'graphite'].includes(saved.theme)) this.values.theme = 'dark';
       if(saved.renderDefaultsVersion!==1)this.values.renderWidth='auto';
       const migrateDensity = saved.renderDensityDefaultsVersion !== renderDensityDefaultsVersion;
@@ -96,15 +97,30 @@ class Settings {
       }
     }
   }
-  get(key) { return this.values[key]; }
-  all() { return { ...this.values, shortcuts: { ...this.values.shortcuts } }; }
+  get(key) {
+    if (key === 'animationMode') {
+      return this.values.animationCache ? 'full' : this.values.animationAssist ? 'assist' : 'off';
+    }
+    return this.values[key];
+  }
+  all() { return { ...this.values, animationMode: this.get('animationMode'), shortcuts: { ...this.values.shortcuts } }; }
   set(key, value) {
-    const next = { ...this.values, [key]: normalize(key, value) };
+    // Store both legacy flags atomically so older installs can still read settings.
+    const next = { ...this.values };
+    if (key === 'animationMode') {
+      if (!['off', 'assist', 'full'].includes(value)) throw Error('无效的动画模式');
+      next.animationCache = value === 'full';
+      next.animationAssist = value === 'assist';
+    } else {
+      next[key] = normalize(key, value);
+      if (key === 'animationCache' && value) next.animationAssist = false;
+      if (key === 'animationAssist' && value) next.animationCache = false;
+    }
     atomicWrite(this.file, JSON.stringify({
       ...next, speedDefaultsVersion: 2, renderDefaultsVersion: 1, renderDensityDefaultsVersion, speedModeDefaultsVersion,
     }, null, 2) + '\n');
     this.values = next;
-    return next[key];
+    return this.get(key);
   }
 }
 module.exports = { Settings, defaults, normalize, atomicWrite };
