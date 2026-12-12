@@ -29,6 +29,10 @@ class RequestRouter {
         else this.animations?.observe(details);
       });
     }
+    if (this.animations && !this.policy && session.webRequest.onErrorOccurred) {
+      session.webRequest.onErrorOccurred({urls:['https://res.huoying.qq.com/NarutoBeta*/assets/battle/effect/*.swf*']},
+        details=>this.animations.observe(details));
+    }
     this.sessions.add(session);
   }
 }

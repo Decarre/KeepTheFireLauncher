@@ -40,6 +40,7 @@ class AnimationCache {
     this.index = path.join(this.dir,'index.json');
     this.settings = settings;
     this.log = log;
+    this.assist = new (require('./effect-assist').EffectAssist)(this.dir,settings,log);
     this.fetch = fetch;
     this.records = new Map();
     this.pins = new Set();
@@ -52,6 +53,7 @@ class AnimationCache {
     this.generation = 0;
   }
   get enabled() { return !this.closed && this.settings.get('animationCache'); }
+  get focus() { return !this.closed && !this.enabled && this.settings.get('animationAssist'); }
   get cap() { return this.settings.get('animationLimitMB') * MB; }
   safe() {
     for (const dir of [path.dirname(this.dir),this.dir]) {
@@ -103,6 +105,7 @@ class AnimationCache {
     const id=controller.contents.id;
     this.clients.set(id,state);
     controller.contents.once('destroyed',()=>{
+      this.assist.remove(id);
       this.clients.delete(id);
       this.prune();
       if (!this.clients.size) this.reset();
@@ -111,11 +114,12 @@ class AnimationCache {
     return state;
   }
   start() {
-    if (!this.enabled || !this.clients.size || this.timer) return;
+    if (!(this.enabled || this.focus) || !this.clients.size || this.timer) return;
     this.timer = setInterval(()=>this.tick(),this.settings.get('animationScanMS'));
     this.tick();
   }
   reset() {
+    this.assist.reset();
     clearInterval(this.timer);
     this.wake?.();
     this.timer = null;
@@ -140,24 +144,31 @@ class AnimationCache {
     this.log('战斗缓存：'+status);
   }
   async tick() {
-    if (!this.enabled || this.polling) return;
+    if (!(this.enabled || this.focus) || this.polling) return;
     this.polling=true;
     const generation=this.generation;
     try {
       this.load();
-      for (const state of this.clients.values()) {
+      for (const [id,state] of this.clients) {
         const c=state.controller;
         if (!c.loginConfirmed || c.stopped || !c.readyContexts.size) {
+          this.assist.remove(id);
           this.report(state,c.loginConfirmed?'等待游戏画面就绪':'等待登录确认');
           state.key=''; state.roster.clear(); state.wanted.clear(); state.seen.clear();
           continue;
         }
-        const result=await c.battleReplays.call('animationRoster',state.key).catch(()=>null);
+        const result=await c.battleReplays.call(this.focus?'effectAssist':'animationRoster',state.key).catch(()=>null);
         if (generation!==this.generation || c.stopped || !c.loginConfirmed) return;
         if (!result) { this.report(state,'暂时无法读取阵容，将自动重试'); continue; }
-        if (result.status==='same') continue;
-        if (result.status==='ok' && Array.isArray(result.rows)) this.update(state,result);
+        if (result.status==='same') {
+          if (this.focus) this.assist.flash(id,result.health);
+          continue;
+        }
+        if (result.status==='ok' && Array.isArray(result.rows)) {
+          this.update(state,result);
+        }
         else if (result.status==='waiting') {
+          this.assist.remove(id);
           this.report(state,result.stage==='model'?'等待角色资料':'等待普通阵容上阵信息');
           state.key=''; state.roster.clear(); state.wanted.clear();
         }
@@ -175,13 +186,14 @@ class AnimationCache {
       roster.set(owner.id,owner);
       for (const file of row.files.slice(0,400)) {
         if (!file || !assetPattern.test(file.path) || file.path.startsWith('assets/battle/share/') !== (owner.id==='shared')) continue;
-        if (!this.settings.get('animationEffects') && file.path.startsWith('assets/battle/effect/')) continue;
+        if (!this.focus && !this.settings.get('animationEffects') && file.path.startsWith('assets/battle/effect/')) continue;
         let asset=resolveAsset(file);
         const existing=this.records.get(file.path);
         if (!asset && state.seen.has(file.path)) asset=parseAsset(state.seen.get(file.path));
         if (!asset && existing && existing.release===result.version) asset=parseAsset(existing.url);
         const entry=wanted.get(file.path) || {key:file.path,owners:[],release:result.version};
         if (asset) Object.assign(entry,asset);
+        entry.priority=Math.min(entry.priority??2,[0,1,2].includes(file.priority)?file.priority:2);
         if (Number.isSafeInteger(file.bytes) && file.bytes>0) entry.expected=file.bytes;
         if (!entry.owners.some(o=>o.id===owner.id)) entry.owners.push(owner);
         wanted.set(file.path,entry);
@@ -189,14 +201,28 @@ class AnimationCache {
     }
     // Before battle configuration becomes available reuse previously verified links only for this release.
     if (!result.skillReady) for (const item of this.records.values()) {
-      if (!this.settings.get('animationEffects') && item.key.startsWith('assets/battle/effect/')) continue;
+      if (!this.focus && !this.settings.get('animationEffects') && item.key.startsWith('assets/battle/effect/')) continue;
       if (item.release!==result.version || wanted.has(item.key)) continue;
       const owners=item.owners.filter(o=>roster.has(o.id));
       if (owners.length) wanted.set(item.key,{...parseAsset(item.url),owners,release:result.version});
     }
+    if (this.focus && !result.skillReady) {
+      for(const item of this.assist.previous(result.version,roster)) {
+        const old=wanted.get(item.key);
+        if(!old || old.url===item.url)wanted.set(item.key,item);
+      }
+    }
     state.key=result.key; state.roster=roster; state.wanted=wanted;
     this.prune();
     const jobs=[...wanted.values()].filter(j=>j.url);
+    if(this.focus) {
+      const targets=jobs.filter(j=>j.key.startsWith('assets/battle/effect/'));
+      this.assist.update(state.controller.contents.id,state.controller.contents.session,targets);
+      if(result.skillReady)this.assist.remember(targets);
+      this.report(state,'己方 '+[...roster.keys()].filter(k=>k!=='shared').length+' 人'+
+        (result.skillReady?' · 已解析技能配置':targets.length?' · 复用同版本资源索引':' · 等待首次战斗配置'));
+      return;
+    }
     const priority=this.settings.get('animationPriority');
     const rank=j=>priority==='small' ? (j.expected||Number.MAX_SAFE_INTEGER)
       : j.key.includes('/'+priority+'/')?0:j.key.includes('/share/')?2:1;
@@ -206,12 +232,22 @@ class AnimationCache {
     for (const job of jobs) this.enqueue(job);
   }
   observe(details) {
-    if (!this.enabled || details.statusCode!==200 || details.method!=='GET') return;
+    if (this.focus) this.assist.observe(details);
+    if (!(this.enabled || this.focus) || details.statusCode!==200 || details.method!=='GET') return;
     const asset=parseAsset(details.url), state=this.clients.get(details.webContentsId);
     if (!asset || !state) return;
     if (state.seen.size<2048) state.seen.set(asset.key,asset.url);
     const job=state.wanted.get(asset.key);
     if (!job) return;
+    if (this.focus) {
+      if(job.url!==asset.url && asset.key.startsWith('assets/battle/effect/')) {
+        const updated={...job,...asset};
+        state.wanted.set(asset.key,updated);
+        this.assist.remember([updated]);
+        this.assist.update(details.webContentsId,state.controller.contents.session,[...state.wanted.values()]);
+      }
+      return;
+    }
     if (job.url===asset.url) {
       if ((this.records.get(asset.key)?.url!==job.url || this.records.get(asset.key)?.invalid) && !job.retried) {
         job.retried=true;
@@ -380,7 +416,7 @@ class AnimationCache {
       row.files.push({key:item.key,size:item.size,build:parseAsset(item.url).build});
     }
     const status=[...new Set([...this.clients.values()].map(s=>s.status).filter(Boolean))].join(' · ');
-    return {status, memory:this.memory, groups:[...groups.values()],used:this.used,cap:this.cap,hot:this.hot.size,hits:this.hits,saves:this.saves,
+    return {status, assist:this.assist.summary(), memory:this.memory, groups:[...groups.values()],used:this.used,cap:this.cap,hot:this.hot.size,hits:this.hits,saves:this.saves,
       errors:this.errors,pending:this.queue.size+(this.running?1:0),ready:[...current.keys()].some(id=>id!=='shared')};
   }
   manage(action,id) {

@@ -26,9 +26,49 @@ package {
   private static var watchKeys:Class;
   private static var hexBytes:Array;
   // Resolve only public asset references of the selected formation, never opponents.
+  // Keep IDs, never ApplicationDomain references. Compare two live observations before
+  // asking the game's own skill loader to retry a missing resource in this fight.
+  private static var trackedEffects:Array = [];
+  private static var missing:Object = {};
+  private static var requested:Object = {};
+  private static var inFight:Boolean = false;
+  private static function effectHealth(app:Object,effects:Class):Object {
+   var battle:Object=app.getModel(cls("def.ModelDef")["BATTLE"]);
+   if (!battle || !battle.isFighting || !effects || !trackedEffects.length) {
+    inFight=false;
+    return null;
+   }
+   if (!inFight) { missing={}; requested={}; inFight=true; }
+   var manager:Object=null;
+   try { manager=cls("com.tencent.morefun.naruto.plugin.motion.manager.FightManagerCenter")["skillMgr"]; }
+   catch(noManager:Error) {}
+   var ready:int=0;
+   var pending:int=0;
+   var retried:int=0;
+   var checked:Object={};
+   var next:Object={};
+   for each (var entry:Object in trackedEffects) {
+    try {
+     var fx:Object=effects["getEffectInfoById"](entry.id);
+     if (!fx || !fx.res || String(fx.res)!=entry.res || checked[entry.id]) continue;
+     checked[entry.id]=true;
+     var url:String=String(fx.res);
+     if (!/^(?:(?:https?:\/\/res\.huoying\.qq\.com\/)?NarutoBeta[\w.]+\/)?assets\/battle\/effect\/[\w.-]+\.swf$/.test(url)) continue;
+     if (fx.resComplete || fx.domain) { ready++; continue; }
+     pending++;
+     next[url]=true;
+     if (retried>=2 || !missing[url] || requested[url] || !manager || !manager.hasEventListener("resRequest")) continue;
+     requested[url]=true;
+     manager.getEffectInfo(entry.id);
+     retried++;
+    } catch(unavailable:Error) {}
+   }
+   missing=next;
+   return {ready:ready,pending:pending,retried:retried};
+  }
   private static var lastAssetKey:String = "";
   private static var lastAssetSnapshot:String = "";
-  private static function animationFile(files:Class, value:*, output:Array):void {
+  private static function animationFile(files:Class, value:*, output:Array, priority:int=2):void {
    if (!value) return;
    var raw:String = String(value).split("\\").join("/");
    var offset:int = raw.indexOf("assets/battle/");
@@ -38,9 +78,9 @@ package {
    var bytes:uint = 0;
    try { url = files["getQualifiedUrl"](relative); } catch (ignored:Error) {}
    try { bytes = files["getFileSize"](relative); } catch (noSize:Error) {}
-   output.push({path:relative,url:url,bytes:bytes});
+   output.push({path:relative,url:url,bytes:bytes,priority:priority});
   }
-  private static function animationRoster(app:Object, previous:String):String {
+  private static function animationRoster(app:Object, previous:String, assist:Boolean):String {
    var model:Object = app.getModel(cls("def.ModelDef")["NINJA_SELF"]);
    if (!model) {
     try { model=cls("ninja.model.NinjaModel")["instance"].model; } catch (missing:Error) {}
@@ -59,7 +99,7 @@ package {
    var roleReady:Boolean = roles && roles["inited"];
    var skillReady:Boolean = skills && effects && skills["inited"] && effects["inited"];
    var members:Array = [];
-   var key:String = String(app.globelInfo.version)+":"+(formation ? formation.formationIndex : -1)+":"+roleReady+":"+skillReady;
+   var key:String = String(assist)+":"+String(app.globelInfo.version)+":"+(formation ? formation.formationIndex : -1)+":"+roleReady+":"+skillReady;
    var slots:Object=formation && formation.arranges ? formation.arranges : [];
    for each (var slot:Object in slots) {
     if (!slot) continue;
@@ -78,9 +118,10 @@ package {
    if (!members.length || members.length>9) return json({status:"waiting",stage:"formation"});
    for each (var unit:Object in members) key += ":"+unit.id+"-"+unit.fashionId+"-"+unit.majorSpecialSkill;
    if (lastAssetKey == key && lastAssetSnapshot.length) {
-    if (previous == key) return json({status:"same"});
+    if (previous == key) return json({status:"same",health:assist ? effectHealth(app,skillReady ? effects : null) : null});
     return lastAssetSnapshot;
    }
+   trackedEffects=[]; inFight=false;
    var rows:Array = [];
    for each (var member:Object in members) {
     var output:Array = [];
@@ -98,7 +139,12 @@ package {
      var cfg:Object = null;
      try { cfg=member.ninjaSkillCFG; } catch (noCfg:Error) {}
      var ids:Array = [member.majorSpecialSkill,member.beastKathaSkillId];
-     if (cfg) ids=ids.concat(cfg.normals,cfg.specials,cfg.skills);
+     var priorityIds:Object={};
+     priorityIds[member.majorSpecialSkill]=true;
+     priorityIds[member.beastKathaSkillId]=true;
+     if (cfg) for each (var special:int in cfg.specials) priorityIds[special]=true;
+     var priorityEffects:Object={};
+     if (cfg) ids=ids.concat(cfg.specials,cfg.normals,cfg.skills);
      var effectIds:Array = [];
      if (res) effectIds.push(res.skillActionEffect,res.beHitEffectId);
      var visited:Object = {};
@@ -108,15 +154,34 @@ package {
       visited[sid]=true;
       try {
        var info:Object=skills["getSkillInfo"](sid);
-       effectIds=effectIds.concat(info.skillEffectIdList,info.fullScreenEffectIdList,info.skillIdleEffectId);
-       if (info.specialSkillMapIds) ids=ids.concat(info.specialSkillMapIds);
+       effectIds=effectIds.concat(info.fullScreenEffectIdList,info.skillEffectIdList,info.skillIdleEffectId);
+       if (priorityIds[sid]) for each (var part:int in info.skillEffectIdList) {
+        if (!(part in priorityEffects)) priorityEffects[part]=1;
+       }
+       for each (var full:int in info.fullScreenEffectIdList) priorityEffects[full]=0;
+       for each (var hit:Object in info.hitPointInfoList) {
+        if (hit) effectIds.push(hit.majorHitEffectId,hit.minorHitEffectId);
+       }
+       if (info.specialSkillMapIds) for each (var follow:int in info.specialSkillMapIds) {
+        if (follow>0 && !visited[follow]) { priorityIds[follow]=true; ids.push(follow); }
+       }
+       if (info.closeRefId>0 && !visited[info.closeRefId]) {
+        priorityIds[info.closeRefId]=true;
+        ids.push(info.closeRefId);
+       }
       } catch (noSkill:Error) {}
      }
+     var done:Object={};
      for each (var eid:int in effectIds) {
-      if (eid<=0) continue;
+      if (eid<=0 || done[eid]) continue;
+      done[eid]=true;
       try {
        var fx:Object=effects["getEffectInfoById"](eid);
-       if (fx) animationFile(files,fx.res,output);
+       if (fx && fx.res) {
+        var priority:int=(eid in priorityEffects)?int(priorityEffects[eid]):2;
+        animationFile(files,fx.res,output,priority);
+        if (assist) trackedEffects.push({id:eid,res:String(fx.res),priority:priority});
+       }
       } catch (noEffect:Error) {}
      }
     }
@@ -126,6 +191,7 @@ package {
    for each (var file:String in ["battleRoleCommondRes","bitmapShare","vectorgraphShare","fightOverText"])
     animationFile(files,"assets/battle/share/"+file+".swf",shared);
    rows.push({id:"shared",name:"公共战斗资源",files:shared});
+   if (assist) { trackedEffects.sortOn("priority",Array.NUMERIC); trackedEffects=trackedEffects.slice(0,128); }
    lastAssetSnapshot=json({status:"ok",key:key,skillReady:skillReady,version:String(app.globelInfo.version),rows:rows});
    lastAssetKey=key;
    return lastAssetSnapshot;
@@ -133,7 +199,7 @@ package {
 
   public static function run(action:String,value:String=""):String {
    try {
-    var app:Object=cls("base.ApplicationData")["singleton"];if(action=="animationRoster")return animationRoster(app,value);var b:Object=app.getModel(cls("def.ModelDef")["BATTLE"]);
+    var app:Object=cls("base.ApplicationData")["singleton"];if(action=="animationRoster" || action=="effectAssist")return animationRoster(app,value,action=="effectAssist");var b:Object=app.getModel(cls("def.ModelDef")["BATTLE"]);
     if(action=="watch"){
      if(!watched){
       if(!b)return json({status:"unsupported"});

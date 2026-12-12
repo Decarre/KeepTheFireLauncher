@@ -32,7 +32,16 @@
     if (document.activeElement!==el('animMB')) el('animMB').value=info.cap/1048576;
     el('animUnused').disabled=!info.ready;
     const enabled=el('animationCache').checked;
-    note.textContent = [
+    const focus=!enabled && el('animationAssist').checked;
+    el('animationAssist').disabled=enabled;
+    for(const key of ['animationMemoryMB','animationPriority','animationShared','animationEffects','animationPreload'])
+      el(key).disabled=focus;
+    const k=info.assist;
+    if(focus) el('animSummary').textContent='技能特效预读 '+k.ready+' / '+k.count+' 项 · 游戏缓存命中 '+k.hits+' 次';
+    el('animUsage').hidden=focus;
+    note.textContent = focus ? [info.status || '等待游戏阵容',
+      k.flashReady || k.pending ? 'Flash 就绪 '+k.flashReady+' 项，等待 '+k.pending+' 项' : '',
+      k.retries ? '已补请求 '+k.retries+' 次' : '', k.failed?'失败 '+k.failed+' 项':''].filter(Boolean).join(' · ') : [
       !enabled ? '自动收集和预读已关闭' : info.status || '等待登录游戏并读取普通阵容',
       enabled && info.ready ? '新增或更新 '+info.saves+' 项，命中 '+info.hits+' 次' : '',
       info.pending ? '准备中 '+info.pending+' 项' : '',
@@ -81,7 +90,7 @@
   el('cachePanel').addEventListener('toggle',watch);
   document.addEventListener('visibilitychange',watch);
   el('animRefresh').onclick=reload;
-  for (const id of ['animationCache','animationPreload','animationShared','animationEffects','animationMemoryMB','animationPriority','animationScanMS','animationIntervalMS'])
+  for (const id of ['animationCache','animationAssist','animationPreload','animationShared','animationEffects','animationMemoryMB','animationPriority','animationScanMS','animationIntervalMS'])
     el(id).addEventListener('change',()=>setTimeout(reload,250));
   el('animUnused').onclick=()=>confirmRemoval('unused').catch(fail);
   el('animClear').onclick=()=>confirmRemoval('clear').catch(fail);
