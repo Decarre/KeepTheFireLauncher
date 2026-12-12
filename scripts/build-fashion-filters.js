@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),{execFileSync}=require('child_process');
+const root=path.resolve(__dirname,'..'),cache=path.join(root,'.cache/fashion-filter-review');
+const jar=path.join(process.env.FFDEC_HOME||path.join(root,'../.cache/hide-players-review/ffdec'),'ffdec.jar');
+const compiler=path.join(root,'.cache/visibility-compiler');fs.mkdirSync(compiler,{recursive:true});
+const run=(command,args)=>execFileSync(command,args,{cwd:root,windowsHide:true,stdio:'inherit'});
+const cp=compiler+path.delimiter+jar;
+run('javac',['-cp',jar,'-d',compiler,'scripts/CompileVisibility.java','scripts/PatchFashionFilters.java']);
+run('java',['-Djava.awt.headless=true','-cp',cp,'CompileVisibility','src/flash/EasyFashionFilters.as','src/flash/fashion-filters.abc']);
+const original=process.argv[2]||'.cache/fashion-details-review/TabardPlugin.swf';
+const {decodeMovie}=require('../src/main/fashion-filters-swf');
+const bytes=fs.readFileSync(path.resolve(root,original));
+fs.mkdirSync(cache,{recursive:true});const decoded=path.join(cache,'original.swf');fs.writeFileSync(decoded,decodeMovie(bytes));
+const output=path.join(root,'src/flash/fashion-filters.swf');
+run('java',['-Djava.awt.headless=true','-cp',cp,'PatchFashionFilters',decoded,'src/flash/fashion-filters.abc',output]);
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+fs.writeFileSync(path.join(root,'src/flash/fashion-filters.json'),JSON.stringify({original:hash(bytes),decoded:hash(decodeMovie(bytes)),patched:hash(fs.readFileSync(output))},null,2)+'\n');

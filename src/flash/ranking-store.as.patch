@@ -1,0 +1,565 @@
+--- a/com/tencent/morefun/naruto/plugin/rankingstore/exec/RankingStoreNetExec.as
++++ b/com/tencent/morefun/naruto/plugin/rankingstore/exec/RankingStoreNetExec.as
+@@ -3,6 +3,7 @@
+    import RSModel.command.FunctionDisabledCommand;
+    import ai.setting.AIBlackMarketSetting;
+    import ai.setting.AIStoreSetting;
++   import bag.utils.BagUtils;
+    import base.ApplicationData;
+    import cardPackage.command.ShowChargeBoxCommand;
+    import com.tencent.morefun.framework.base.Command;
+@@ -17,6 +18,7 @@
+    import com.tencent.morefun.naruto.plugin.rankingstore.cmd.SplitExtraNinjaFragmentsCommand;
+    import com.tencent.morefun.naruto.plugin.rankingstore.cmd.UpdateStoreInfoCommand;
+    import com.tencent.morefun.naruto.plugin.rankingstore.data.StoreInfoData;
++   import com.tencent.morefun.naruto.plugin.rankingstore.data.StoreItemData;
+    import com.tencent.morefun.naruto.plugin.rankingstore.data.TrusteeshipData;
+    import com.tencent.morefun.naruto.plugin.rankingstore.data.parser.StoreInfoDataParser;
+    import com.tencent.morefun.naruto.util.GameTip;
+@@ -24,7 +26,15 @@
+    import def.PluginDef;
+    import def.ProtocolCmdDef;
+    import def.ProtocolErrorCodeDef;
++   import flash.events.Event;
++   import flash.events.EventDispatcher;
++   import flash.external.ExternalInterface;
++   import flash.utils.clearTimeout;
++   import flash.utils.setTimeout;
+    import rankingStore.cmd.CloseStoreCommand;
++   import rankingStore.conf.StoreConf;
++   import rankingStore.data.StoreConfData;
++   import rankingStore.def.StoreTypeDef;
+    import server.SocketProtocol;
+    import serverProto.bag.ProtoExchangeCardChipRequest;
+    import serverProto.bag.ProtoExchangeCardChipResponse;
+@@ -35,6 +45,8 @@
+    import serverProto.randStore.ProtoGetRandStoreInfoRsp;
+    import serverProto.randStore.ProtoRandStoreFreshReq;
+    import serverProto.randStore.ProtoRandStoreFreshRsp;
++   import user.data.UserInfo;
++   import user.utils.UserUtils;
+    
+    public class RankingStoreNetExec extends Executer
+    {
+@@ -42,6 +54,21 @@
+       private var _infoParser:IDataParser;
+       
+       private var _storeType:int;
++
++      private static var potionShop:RankingStoreNetExec;
++      public static const potionChanges:EventDispatcher = new EventDispatcher();
++      private var potionPreferencePlayer:UserInfo;
++      private var potionPlayer:UserInfo;
++      private var potionOwner:UserInfo;
++      private var potionQueries:Object = {};
++      private var potionTimers:Object = {};
++      private var potionRetries:Object = {};
++      private var potionOffers:Object = {};
++      private var potionAttempts:Object = {};
++      private var potionOrder:BuyStoreItemCommand;
++      private var potionReceipt:Object;
++      private var potionBudget:Number = Number.POSITIVE_INFINITY;
++      private var potionDispatch:uint;
+       
+       public function RankingStoreNetExec()
+       {
+@@ -55,10 +82,18 @@
+          gameServer.addProtocolListener(ProtocolCmdDef.RANKING_STORE_SPLIT_EXTRA_NINJA_FRAGMENTS,this.onSplitExtraNinjaFragmentsServerData);
+          gameServer.registerBusy(ProtocolCmdDef.RANKING_STORE_SPLIT_EXTRA_NINJA_FRAGMENTS,true);
+          this._infoParser = new StoreInfoDataParser();
++         potionShop = this;
++         gameServer.addEventListener(Event.CLOSE,this.resetPotionSession);
+       }
+       
+       override public function finalize() : void
+       {
++         this.resetPotionSession();
++         gameServer.removeEventListener(Event.CLOSE,this.resetPotionSession);
++         if(potionShop === this)
++         {
++            potionShop = null;
++         }
+          gameServer.removeProtocolListener(ProtocolCmdDef.RANKING_STORE_GET_INFO,this.onGetInfo);
+          gameServer.removeProtocolListener(ProtocolCmdDef.RANKING_STORE_BUY_ITEM,this.onBuyItem);
+          gameServer.removeProtocolListener(ProtocolCmdDef.RANKING_STORE_REFRESH_ITEMS,this.onRefreshItems);
+@@ -76,7 +111,12 @@
+          }
+          else if(param1 is BuyStoreItemCommand)
+          {
+-            this.buyItem(param1 as BuyStoreItemCommand);
++            var order:BuyStoreItemCommand = param1 as BuyStoreItemCommand;
++            if(order.type == StoreTypeDef.BLACK_MARKET || order.type == StoreTypeDef.XING_JIAO)
++            {
++               potionOffers = {};
++            }
++            this.buyItem(order);
+          }
+          else if(param1 is RefreshStoreItemsCommand)
+          {
+@@ -135,6 +175,274 @@
+          _loc1_.call();
+       }
+       
++      public static function get potionsEnabled() : Boolean
++      {
++         return potionShop != null && potionShop.potionSessionActive();
++      }
++
++      public static function set potionsEnabled(value:Boolean) : void
++      {
++         if(potionShop == null)
++         {
++            return;
++         }
++         if(!value)
++         {
++            potionShop.stopPotionSession();
++            potionChanges.dispatchEvent(new Event(Event.CHANGE));
++            return;
++         }
++         if(!potionShop.potionSessionActive() && ApplicationData.singleton.selfInfo != null && potionShop.gameServer.connected)
++         {
++            if(potionShop.potionOwner !== ApplicationData.singleton.selfInfo)
++            {
++               potionShop.resetPotionSession();
++               potionShop.potionOwner = ApplicationData.singleton.selfInfo;
++            }
++            potionShop.potionPlayer = potionShop.potionOwner;
++            checkPotionStores();
++            potionChanges.dispatchEvent(new Event(Event.CHANGE));
++         }
++      }
++
++      public static function enableRememberedPotions(player:UserInfo) : Boolean
++      {
++         if(potionShop == null || player !== ApplicationData.singleton.selfInfo)
++         {
++            return false;
++         }
++         if(potionShop.potionPreferencePlayer !== player)
++         {
++            potionsEnabled = true;
++         }
++         return true;
++      }
++
++      public static function setPotionPreference(enabled:Boolean) : void
++      {
++         if(potionShop == null || ApplicationData.singleton.selfInfo == null)
++         {
++            return;
++         }
++         potionShop.potionPreferencePlayer = ApplicationData.singleton.selfInfo;
++         potionsEnabled = enabled;
++         if(ExternalInterface.available)
++         {
++            try { ExternalInterface.call("easyReportMerchantPreference",enabled,String(ApplicationData.singleton.selfuin)); }
++            catch(error:Error) {}
++         }
++      }
++
++      public static function checkPotionStores() : void
++      {
++         if(potionsEnabled)
++         {
++            potionShop.queryPotionStore(StoreTypeDef.BLACK_MARKET);
++            potionShop.queryPotionStore(StoreTypeDef.XING_JIAO);
++         }
++      }
++
++      private function potionSessionActive() : Boolean
++      {
++         if(potionPlayer == null)
++         {
++            return false;
++         }
++         if(ApplicationData.singleton.selfInfo !== potionPlayer || !gameServer.connected)
++         {
++            resetPotionSession();
++            return false;
++         }
++         return true;
++      }
++
++      private function resetPotionSession(event:Event = null) : void
++      {
++         stopPotionSession();
++         potionOwner = null;
++         potionAttempts = {};
++         potionOrder = null;
++         potionReceipt = null;
++         potionBudget = Number.POSITIVE_INFINITY;
++         if(event != null)
++         {
++            potionPreferencePlayer = null;
++            potionChanges.dispatchEvent(new Event(Event.CHANGE));
++         }
++      }
++
++      private function stopPotionSession() : void
++      {
++         potionPlayer = null;
++         potionQueries = {};
++         potionOffers = {};
++         potionRetries = {};
++         for each(var timer:uint in potionTimers)
++         {
++            clearTimeout(timer);
++         }
++         potionTimers = {};
++         clearTimeout(potionDispatch);
++         potionDispatch = 0;
++      }
++
++      private function queryPotionStore(type:int) : void
++      {
++         if(!potionSessionActive() || potionQueries[type] != null)
++         {
++            return;
++         }
++         var conf:StoreConfData = StoreConf.getConfDataByType(type);
++         if(conf == null || potionPlayer.level < conf.openLevel)
++         {
++            return;
++         }
++         delete potionOffers[type];
++         var request:ProtoGetRandStoreInfoReq = new ProtoGetRandStoreInfoReq();
++         request.type = type;
++         var context:Object = {potionQuery:true, type:type};
++         potionQueries[type] = context;
++         gameServer.sendMessage(ProtocolCmdDef.RANKING_STORE_GET_INFO,request,new ProtoGetRandStoreInfoRsp(),context);
++      }
++
++      private function onPotionStoreInfo(context:Object, protocol:SocketProtocol) : void
++      {
++         var type:int = int(context.type);
++         if(potionQueries[type] !== context || !potionSessionActive())
++         {
++            return;
++         }
++         delete potionQueries[type];
++         var reply:ProtoGetRandStoreInfoRsp = protocol.serverMessage as ProtoGetRandStoreInfoRsp;
++         var received:Number = new Date().time;
++         if(!protocol.success || reply == null || reply.ret == null || reply.ret.code != 0 ||
++            reply.storeInfo == null || reply.storeInfo.type != type)
++         {
++            // One retry for a transient query failure. Purchase failures never retry.
++            if(potionTimers[type] == null && potionRetries[type] !== true)
++            {
++               potionRetries[type] = true;
++               schedulePotionRefresh(type,received + 60000,1);
++            }
++            return;
++         }
++         delete potionRetries[type];
++         var store:StoreInfoData = _infoParser.parse(reply) as StoreInfoData;
++         if(store == null || store.refreshSecondsLeft <= 0 || store.refreshSecondsLeft > 86400)
++         {
++            return;
++         }
++         var expires:Number = received + store.refreshSecondsLeft * 1000;
++         potionOffers[type] = {store:store, expires:expires};
++         clearTimeout(uint(potionTimers[type]));
++         schedulePotionRefresh(type,expires + 5000,1);
++         queuePotionPurchase();
++      }
++
++      private function schedulePotionRefresh(type:int, deadline:Number, speed:Number) : void
++      {
++         var start:Number = new Date().time;
++         var remaining:Number = deadline - start;
++         var delay:Number = Math.max(1000,remaining * speed);
++         potionTimers[type] = setTimeout(function():void
++         {
++            delete potionTimers[type];
++            if(!potionSessionActive())
++            {
++               return;
++            }
++            var now:Number = new Date().time;
++            if(now < deadline)
++            {
++               // Flash timers can run faster than the wall clock with game speed enabled.
++               schedulePotionRefresh(type,deadline,Math.min(100,delay / Math.max(1,now - start)));
++               return;
++            }
++            queryPotionStore(type);
++         },delay);
++      }
++
++      private function queuePotionPurchase() : void
++      {
++         if(potionDispatch == 0 && potionOrder == null && potionSessionActive())
++         {
++            potionDispatch = setTimeout(processPotionOffers,1);
++         }
++      }
++
++      private function processPotionOffers() : void
++      {
++         potionDispatch = 0;
++         if(!potionSessionActive() || potionOrder != null || !UserUtils.validateSecondPassword(false))
++         {
++            return;
++         }
++         var balance:Number = potionPlayer.dianquan;
++         if(balance <= potionBudget)
++         {
++            potionBudget = Number.POSITIVE_INFINITY;
++         }
++         var available:Number = Math.min(balance,potionBudget);
++         var now:Number = new Date().time;
++         for each(var offer:Object in potionOffers)
++         {
++            // Skip listings about to rotate, as the purchase request identifies a slot.
++            if(now + 2000 >= offer.expires)
++            {
++               continue;
++            }
++            var store:StoreInfoData = offer.store as StoreInfoData;
++            for each(var item:StoreItemData in store.items)
++            {
++               var price:Number = potionPrice(store.type,item);
++               if(price <= 0 || price > available)
++               {
++                  continue;
++               }
++               var slot:String = store.type + ":" + item.index;
++               var until:Number = Number(potionAttempts[slot]);
++               if(!isNaN(until) && now < until)
++               {
++                  continue;
++               }
++               potionAttempts[slot] = offer.expires;
++               // Hold the expected debit until the game's coupon balance catches up.
++               potionBudget = available - price;
++               var command:BuyStoreItemCommand = new BuyStoreItemCommand(store.type,item.index);
++               command.num = item.num;
++               potionOrder = command;
++               // The response has a result and updated stock, but no amount charged.
++               potionReceipt = {qq:String(ApplicationData.singleton.selfuin),
++                  store:store.type == StoreTypeDef.BLACK_MARKET ? "black-market" : "traveling-merchant",
++                  itemId:item.id,count:command.num,coupons:price};
++               buyItem(command);
++               return;
++            }
++         }
++      }
++
++      private static function potionPrice(type:int,item:StoreItemData) : Number
++      {
++         // Item IDs from the game's CommonItemCFG: large, regular, small.
++         if(item == null || (item.id != 10200008 && item.id != 10200009 && item.id != 10200010) ||
++            item.flag != 0 || item.soldOut || item.num <= 0 || item.price <= 0 || item.onlyGoldLimit != 0)
++         {
++            return 0;
++         }
++         if(type == StoreTypeDef.BLACK_MARKET &&
++            (item.payingItemId == BagUtils.DIANQUAN_ID || item.payingItemId == BagUtils.YUANBAO_ID))
++         {
++            return item.price;
++         }
++         if(type == StoreTypeDef.XING_JIAO && item.payingItemId == BagUtils.YUANBAO_ID &&
++            (item.index != 3 || ApplicationData.singleton.selfInfo.vip >= 3))
++         {
++            var discount:Number = item.discountPersent > 0 && item.discountPersent < 10 ? item.discountPersent / 10 : 1;
++            return Math.floor(Number(item.price) * item.num * discount);
++         }
++         return 0;
++      }
++
+       private function getInfo(param1:GetStoreInfoCommand) : void
+       {
+          this._storeType = param1.type;
+@@ -149,7 +457,17 @@
+          var _loc3_:ProtoGetRandStoreInfoRsp = null;
+          var _loc4_:StoreInfoData = null;
+          var _loc5_:int = 0;
+-         var _loc2_:GetStoreInfoCommand = param1 != null ? param1.clientData as GetStoreInfoCommand : null;
++         if(param1 == null)
++         {
++            return;
++         }
++         var context:Object = param1.clientData;
++         if(context != null && context.hasOwnProperty("potionQuery"))
++         {
++            onPotionStoreInfo(context,param1);
++            return;
++         }
++         var _loc2_:GetStoreInfoCommand = param1.clientData as GetStoreInfoCommand;
+          if(param1.success)
+          {
+             _loc3_ = param1.serverMessage as ProtoGetRandStoreInfoRsp;
+@@ -212,10 +530,47 @@
+          gameServer.sendMessage(ProtocolCmdDef.RANKING_STORE_BUY_ITEM,_loc2_,_loc3_,param1);
+       }
+       
++      private function reportPotionPurchase(receipt:Object) : void
++      {
++         try
++         {
++            if(receipt != null && ExternalInterface.available)
++            {
++               ExternalInterface.call("easyReportMerchantPurchase",receipt);
++            }
++         }
++         catch(error:Error) {}
++      }
++
+       private function onBuyItem(param1:SocketProtocol) : void
+       {
+          var _loc2_:ProtoBuyRandStoreItemRsp = null;
+          var _loc3_:StoreInfoData = null;
++         if(potionOrder != null && param1.clientData === potionOrder)
++         {
++            var type:int = potionOrder.type;
++            var receipt:Object = potionReceipt;
++            potionOrder = null;
++            potionReceipt = null;
++            _loc2_ = param1.serverMessage as ProtoBuyRandStoreItemRsp;
++            var succeeded:Boolean = param1.success && _loc2_ != null && _loc2_.ret != null && _loc2_.ret.code == 0;
++            if(succeeded && (!_loc2_.hasStoreInfo || _loc2_.storeInfo.type == type))
++            {
++               reportPotionPurchase(receipt);
++            }
++            if(succeeded && _loc2_.hasStoreInfo && _loc2_.storeInfo.type == type)
++            {
++               _loc3_ = this._infoParser.parse(_loc2_) as StoreInfoData;
++               this.updateInfo(_loc3_);
++               queuePotionPurchase();
++            }
++            else
++            {
++               // An unknown result may have charged the account. Discard this scan's offers.
++               potionOffers = {};
++            }
++            return;
++         }
+          if(param1.success)
+          {
+             _loc2_ = param1.serverMessage as ProtoBuyRandStoreItemRsp;
+@@ -238,6 +593,8 @@
+       
+       private function refreshItems(param1:RefreshStoreItemsCommand) : void
+       {
++         delete potionOffers[param1.type];
++         delete potionQueries[param1.type];
+          var _loc2_:ProtoRandStoreFreshReq = new ProtoRandStoreFreshReq();
+          _loc2_.type = param1.type;
+          var _loc3_:ProtoRandStoreFreshRsp = new ProtoRandStoreFreshRsp();
+@@ -254,6 +611,9 @@
+             if(_loc2_ != null)
+             {
+                _loc3_ = this._infoParser.parse(_loc2_) as StoreInfoData;
++               // Paid/manual refresh invalidates any cached offer or older background reply.
++               delete potionOffers[_loc3_.type];
++               delete potionQueries[_loc3_.type];
+                this.updateInfo(_loc3_);
+             }
+             this.onSuccess(param1);
+--- a/com/tencent/morefun/naruto/plugin/rankingstore/view/BlackMarketStorePanel.as
++++ b/com/tencent/morefun/naruto/plugin/rankingstore/view/BlackMarketStorePanel.as
+@@ -3,16 +3,26 @@
+    import ai.setting.AISetting;
+    import com.tencent.morefun.naruto.plugin.rankingstore.data.StoreInfoData;
+    import com.tencent.morefun.naruto.plugin.rankingstore.data.TrusteeshipData;
++   import com.tencent.morefun.naruto.plugin.rankingstore.exec.RankingStoreNetExec;
+    import com.tencent.morefun.naruto.plugin.rankingstore.ui.BlackMarketPanelUI;
+    import com.tencent.morefun.naruto.plugin.rankingstore.view.info.BlackMarketInfoArea;
+    import com.tencent.morefun.naruto.plugin.rankingstore.view.items.BlackMarketStoreItems;
++   import flash.display.Sprite;
+    import flash.events.Event;
++   import flash.events.MouseEvent;
++   import flash.text.TextField;
++   import flash.text.TextFieldAutoSize;
++   import flash.text.TextFormat;
+    import naruto.component.core.BaseComboBox;
+    import rankingStore.data.StoreConfData;
++   import rankingStore.def.StoreTypeDef;
+    
+    public class BlackMarketStorePanel extends BaseStorePanel
+    {
+       
++      private var potionToggle:Sprite;
++      private var potionLabel:TextField;
++
+       public function BlackMarketStorePanel(param1:StoreConfData)
+       {
+          super(param1);
+@@ -54,9 +64,62 @@
+          else
+          {
+             (_ui as BlackMarketPanelUI).cb.visible = false;
++            if(storeType == StoreTypeDef.BLACK_MARKET)
++            {
++               initPotionToggle();
++               RankingStoreNetExec.checkPotionStores();
++            }
+          }
+       }
+       
++      private function initPotionToggle() : void
++      {
++         if(potionToggle == null)
++         {
++            potionToggle = new Sprite();
++            potionToggle.x = _ui.adText.x;
++            potionToggle.y = _ui.adText.y;
++            potionToggle.buttonMode = true;
++            potionToggle.mouseChildren = false;
++            potionLabel = new TextField();
++            potionLabel.defaultTextFormat = new TextFormat("_sans",14,0xFFF3DA);
++            potionLabel.selectable = false;
++            potionLabel.autoSize = TextFieldAutoSize.LEFT;
++            potionLabel.x = 19;
++            potionLabel.y = -2;
++            potionLabel.htmlText = "自动购买黑市和行脚商人体力药水<font color='#58BFFF'>（请一定要关闭二级密码！）</font>";
++            potionToggle.addChild(potionLabel);
++            potionToggle.addEventListener(MouseEvent.CLICK,onPotionToggle);
++            RankingStoreNetExec.potionChanges.addEventListener(Event.CHANGE,drawPotionToggle);
++            (_ui as Sprite).addChild(potionToggle);
++         }
++         drawPotionToggle();
++      }
++
++      private function onPotionToggle(event:MouseEvent) : void
++      {
++         RankingStoreNetExec.setPotionPreference(!RankingStoreNetExec.potionsEnabled);
++      }
++
++      private function drawPotionToggle(event:Event = null) : void
++      {
++         potionToggle.graphics.clear();
++         potionToggle.graphics.beginFill(0,0);
++         potionToggle.graphics.drawRect(0,-2,potionLabel.x + potionLabel.width,23);
++         potionToggle.graphics.endFill();
++         potionToggle.graphics.lineStyle(1,0xD4BB88);
++         potionToggle.graphics.beginFill(0x142235);
++         potionToggle.graphics.drawRoundRect(1,2,13,13,3);
++         potionToggle.graphics.endFill();
++         if(RankingStoreNetExec.potionsEnabled)
++         {
++            potionToggle.graphics.lineStyle(2,0xA6E368);
++            potionToggle.graphics.moveTo(3,8);
++            potionToggle.graphics.lineTo(6,11);
++            potionToggle.graphics.lineTo(12,4);
++         }
++      }
++
+       protected function onCBChange(param1:Event) : void
+       {
+          var _loc2_:int = int((_ui as BlackMarketPanelUI).cb.selectedIndex);
+@@ -90,6 +153,13 @@
+       override public function destroy() : void
+       {
+          (_ui.cb as BaseComboBox).removeEventListener(Event.CHANGE,this.onCBChange);
++         if(potionToggle != null)
++         {
++            potionToggle.removeEventListener(MouseEvent.CLICK,onPotionToggle);
++            RankingStoreNetExec.potionChanges.removeEventListener(Event.CHANGE,drawPotionToggle);
++            potionToggle = null;
++            potionLabel = null;
++         }
+          TrusteeshipData.closeBlack();
+          super.destroy();
+       }

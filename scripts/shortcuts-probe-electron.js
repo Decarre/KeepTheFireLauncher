@@ -1,0 +1,58 @@
+'use strict';
+const { app, BrowserWindow, webContents } = require('electron');
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const {initializePaths}=require('../src/main/paths'),{Settings}=require('../src/main/settings');
+const {RequestRouter}=require('../src/main/request-router');const attach=RequestRouter.prototype.attach;
+RequestRouter.prototype.attach=function(target){this.policy=()=>({cancel:true});return attach.call(this,target);};
+const keys=require('../src/renderer/shortcut-keys'),root=path.resolve(__dirname,'..');
+const paths=initializePaths(app,path.join(root,'.cache/shortcuts-integration'));
+const settings=new Settings(paths.settings);settings.set('shortcuts',keys.defaults);settings.set('h264Cache',false);
+require('../src/main/application').start({app,paths,settings,resource:(...parts)=>path.join(root,'resources',...parts)});
+const report={checks:[]};let finished=false;
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(fn,label){for(let i=0;i<120;i++){const result=await fn();if(result)return result;await pause(50);}throw new Error('Timeout '+label);}
+const evaluate=(win,source)=>win.webContents.executeJavaScript(source);
+function finish(error){if(finished)return;finished=true;clearTimeout(deadline);report.passed=!error;if(error)report.error=error.stack;fs.writeFileSync(path.join(root,'.cache/verification/shortcuts.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));console.log('EASY_VISIBILITY_RESULT:'+(error?'FAIL':'PASS'));app.exit(error?1:0);}
+const deadline=setTimeout(()=>finish(new Error('Shortcut timeout')),25000);
+async function press(contents,key,modifiers=[]){contents.focus();contents.sendInputEvent({type:'keyDown',keyCode:key,modifiers});contents.sendInputEvent({type:'keyUp',keyCode:key,modifiers});await pause(150);}
+app.whenReady().then(async()=>{
+ const launcher=await until(()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('launcher.html')),'launcher');
+ await until(()=>evaluate(launcher,'document.querySelectorAll("[data-shortcut-id]").length===24'),'shortcut settings');
+ await evaluate(launcher,'document.getElementById("launchGame").click()');
+ const game=await until(()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('game.html')),'game');
+  await until(()=>evaluate(game,'!document.getElementById("empty-game-add").disabled'),'empty ready');
+  await evaluate(game,'document.getElementById("empty-game-add").click()');
+ const count=()=>evaluate(game,'document.querySelectorAll("webview").length');
+ await until(async()=>await count()===1,'initial tab');
+ assert.equal(await evaluate(game,'!!document.querySelector("[data-act=help]")'),false);
+ await press(game.webContents,'T',['control']);await until(async()=>await count()===2,'default Ctrl T');
+ await evaluate(launcher,`document.querySelector('[data-shortcut-id="new-tab"]').dispatchEvent(new KeyboardEvent('keydown',{key:'y',ctrlKey:true,bubbles:true,cancelable:true}))`);
+ await until(()=>new Settings(paths.settings).get('shortcuts')['new-tab']==='Ctrl+Y','saved remap');
+ await press(game.webContents,'T',['control']);assert.equal(await count(),2);
+ await press(game.webContents,'Y',['control']);await until(async()=>await count()===3,'new Ctrl Y');
+ report.checks.push('default Ctrl+T works; setting captured Ctrl+Y, persisted, old key inactive, new key works in open host');
+ await evaluate(launcher,`document.querySelector('[data-shortcut-id="new-tab"]').dispatchEvent(new KeyboardEvent('keydown',{key:'w',ctrlKey:true,bubbles:true,cancelable:true}))`);
+ assert.equal(new Settings(paths.settings).get('shortcuts')['new-tab'],'Ctrl+Y');
+ assert(await evaluate(launcher,'document.getElementById("message").textContent.includes("重复")'));
+ await evaluate(launcher,'document.getElementById("message").textContent=""');
+ report.checks.push('duplicate Ctrl+W rejected without overwriting saved binding');
+ const map={...keys.defaults,'new-tab':'Ctrl+Y',escape:'Alt+Q',fullscreen:'F10'};
+ await evaluate(launcher,'window.easyIPC.invoke("set-setting","shortcuts",'+JSON.stringify(map)+')');
+ await until(()=>evaluate(game,'document.querySelector("[data-act=fullscreen]").textContent.includes("F10")'),'live hints');
+ const guestId=await evaluate(game,'document.querySelectorAll("webview")[2].getWebContentsId()');const guest=webContents.fromId(guestId);
+ await guest.loadURL('about:blank');
+ await guest.executeJavaScript('window.seenKeys=[];document.addEventListener("keydown",e=>window.seenKeys.push(e.key));');
+ await press(guest,'Q',['alt']);
+ await until(()=>guest.executeJavaScript('window.seenKeys.includes("Escape")'),'remapped escape forwarded');
+ await press(guest,'Y',['control']);await until(async()=>await count()===4,'guest shortcut');
+ report.checks.push('open guest obeys new binding; remapped Alt+Q forwards native Escape without recursion; menu hints update');
+ await evaluate(launcher,`document.querySelector('[data-shortcut-id="new-tab"]').parentElement.querySelector('button:not(.info-button)').click()`);
+ await until(()=>new Settings(paths.settings).get('shortcuts')['new-tab']==='','disabled');
+ await press(game.webContents,'Y',['control']);assert.equal(await count(),4);
+ await evaluate(launcher,'document.getElementById("resetShortcuts").click()');
+ await until(()=>new Settings(paths.settings).get('shortcuts')['new-tab']==='Ctrl+T','reset');
+ await press(game.webContents,'T',['control']);await until(async()=>await count()===5,'restored');
+ await evaluate(launcher,'document.getElementById("shortcutSettings").open=true;document.getElementById("shortcutSettings").scrollIntoView()');await pause(150);
+ fs.writeFileSync(path.join(root,'.cache/verification/shortcuts-settings.png'),(await launcher.webContents.capturePage()).toPNG());
+ report.checks.push('clear disables binding; restore defaults reapplies immediately; no help dialog remains');finish();
+}).catch(finish);

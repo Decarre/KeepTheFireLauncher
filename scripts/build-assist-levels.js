@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),{execFileSync}=require('child_process');
+const root=path.resolve(__dirname,'..'),cache=path.join(root,'.cache/assist-level-review');
+const jar=path.join(process.env.FFDEC_HOME||path.join(root,'../.cache/hide-players-review/ffdec'),'ffdec.jar');
+const compiler=path.join(root,'.cache/visibility-compiler');fs.mkdirSync(compiler,{recursive:true});
+const run=(command,args)=>execFileSync(command,args,{cwd:root,windowsHide:true,stdio:'inherit'});
+const cp=compiler+path.delimiter+jar;
+run('javac',['-cp',jar,'-d',compiler,'scripts/CompileVisibility.java','scripts/PatchAssistLevels.java']);
+run('java',['-Djava.awt.headless=true','-cp',cp,'CompileVisibility','src/flash/EasyAssistLevels.as','src/flash/assist-levels.abc']);
+const original=process.argv[2]||'.cache/assist-level-review/aid-original.swf';
+const {decodeMovie}=require('../src/main/fashion-filters-swf');
+const bytes=fs.readFileSync(path.resolve(root,original));
+fs.mkdirSync(cache,{recursive:true});const decoded=path.join(cache,'original.swf');fs.writeFileSync(decoded,decodeMovie(bytes));
+const output=path.join(root,'src/flash/assist-levels.swf');
+run('java',['-Djava.awt.headless=true','-cp',cp,'PatchAssistLevels',decoded,'src/flash/assist-levels.abc',output]);
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+fs.writeFileSync(path.join(root,'src/flash/assist-levels.json'),JSON.stringify({original:hash(bytes),decoded:hash(decodeMovie(bytes)),patched:hash(fs.readFileSync(output))},null,2)+'\n');

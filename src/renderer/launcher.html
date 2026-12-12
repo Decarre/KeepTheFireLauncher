@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<title>KeepTheFireLauncher</title><link rel="stylesheet" href="launcher.css"><link rel="stylesheet" href="scrollbars.css"><link rel="stylesheet" href="ui-common.css"></head><body>
+<header><span class="brand"><img src="app-icon.svg" width="28" height="28" alt=""> KeepTheFireLauncher</span><div class="window-controls"><button id="minimize" aria-label="最小化">−</button><button id="close" aria-label="关闭窗口">×</button></div></header>
+<main>
+<button class="game-card primary" id="launchGame"><span><strong>火影忍者 Online</strong><small>启动游戏 · 支持多账号</small></span><span class="arrow">↗</span></button>
+<details class="settings settings-panel" id="preferencesPanel"><summary>偏好设置</summary><div class="panel-content">
+<label>主题跟随系统<input id="followSystem" type="checkbox"></label>
+<label>外观模式<select id="theme"></select></label>
+<label>游戏入口<select id="gameEntry"><option value="qqgame">QQ 游戏</option><option value="official">游戏官网</option></select></label>
+<label>默认启动<select id="startupTarget" aria-describedby="startupTargetHint" disabled><option value="">手动选择账号</option></select></label>
+<small id="startupTargetHint" class="hint">点击「启动游戏」时打开选定的账号或分组。</small>
+<label>标签栏位置<select id="tabDisplayMode"><option value="taskbar">顶栏</option><option value="sidebar">侧栏</option></select></label>
+<label>Flash 内核<select id="flashChoice"><option value="system">内置 34</option><option value="bundled">内置 32</option></select></label>
+<label>Flash 渲染模式<select id="flashRenderMode"><option value="auto">跟随游戏网页</option><option value="direct">Direct</option><option value="gpu">GPU</option></select></label>
+<label>游戏帧率（实验）<select id="gameFrameRate"><option value="0">原版</option><option value="60">60 FPS</option></select></label>
+<label>游戏画质<select id="flashQuality"><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+<label>渲染分辨率<select id="renderWidth"><option value="auto">默认</option><option value="1920">1920 × 1080</option><option value="1600">1600 × 900</option></select></label>
+<label>游戏渲染密度<select id="gameRenderDensity"><option value="auto">不锁定</option><option value="1">1×</option><option value="custom">自定义</option></select></label>
+<form id="customRenderDensityForm" hidden>
+  <label for="customRenderDensity">锁定倍率<input id="customRenderDensity" type="number" min="0.4" step="any" placeholder="0.6" required></label>
+  <button type="submit">应用</button>
+</form>
+
+
+
+<label>强制启用 GPU<input id="forceGpu" type="checkbox"></label>
+<label>软件渲染（兼容模式）<input id="softwareRender" type="checkbox"></label>
+</div></details>
+<details class="settings settings-panel" id="assistantPanel"><summary>辅助功能</summary><div class="panel-content">
+<label>变速设置<select id="speedMode"><option value="global">统一控制</option><option value="tab" selected>标签页单独控制</option></select></label>
+<div id="speedShortcutSlot"><div class="shortcut-row speed-toggle-row"><span>1倍 / <select id="speedToggleRate" aria-label="切换目标倍率"><option>0.5</option><option>2</option><option>4</option><option>6</option><option>10</option><option>20</option></select> 倍速切换</span><span id="speedToggleControl"></span></div></div>
+<label>自动日常<input id="dailyTasks" type="checkbox"></label>
+<label>喵问答辅助<input id="meowQuizAssist" type="checkbox"></label>
+<label>邮箱辅助<input id="mailAssist" type="checkbox"></label>
+<label>碎片明细<input id="fragmentDetails" type="checkbox"></label>
+<label>技能说明滚动<input id="skillTooltipScroll" type="checkbox"></label>
+<label>战力变动详情<input id="combatChangeDetails" type="checkbox"></label>
+<label>不良状态显示<input id="battleStatusDisplay" type="checkbox"></label>
+<label>时装筛选<input id="fashionFilters" type="checkbox"></label>
+<label>忍者培养、协助、密卷辅助功能<input id="assistLevels" type="checkbox"></label>
+<label><span>忍者置顶<br><small id="ninjaPinsHint" class="hint">刷新已打开的游戏标签后生效</small></span><input id="ninjaPins" type="checkbox" aria-describedby="ninjaPinsHint"></label>
+<label>屏蔽其他玩家<input id="isolateMapPlayers" type="checkbox"></label>
+<label>八门遁甲自动修炼<input id="autoEightGates" type="checkbox"></label>
+<label>一键达摩<input id="autoDamo" type="checkbox"></label>
+<label>忍具特训辅助<input id="weaponTrainingAssist" type="checkbox"></label>
+<label>忍者拼图一键完成<input id="autoNinjaJigsaw" type="checkbox"></label>
+<label>任务总动员辅助<input id="missionCardsAssist" type="checkbox"></label>
+<label>商人体力药水自动购买<input id="autoMerchantPotions" type="checkbox"></label>
+<label>杂货屋自动购买<input id="shopAutoPurchase" type="checkbox"></label>
+<label>自动报名进入仙界战场/竞技场<input id="autoFairyActivity" type="checkbox"></label>
+<label>领取在线礼包<input id="autoOnlineGifts" type="checkbox"></label>
+<label>自动领取节日礼包<input id="autoFestivalGifts" type="checkbox"></label>
+<label>记录体力药水<input id="recordPotionGains" type="checkbox"></label>
+<label>鼠标记忆<input id="operationRecording" type="checkbox"></label>
+<label>Easy++ 模式（已停用，请关闭）<input id="easyPlusPlusMode" type="checkbox"></label>
+</div></details>
+<details class="settings settings-panel" id="shortcutSettings"><summary>快捷键</summary><div class="panel-content">
+<div id="shortcutList"></div><div class="actions"><button id="resetShortcuts" type="button">恢复默认</button></div></div></details>
+<details class="settings settings-panel" id="cachePanel"><summary>缓存管理</summary>
+<div class="panel-content">
+<div class="movie-tabs" id="cacheNav" role="group" aria-label="缓存分类">
+<button aria-controls="battleLibrary" aria-pressed="true">战斗动画</button>
+<button aria-controls="videoLibrary" aria-pressed="false">奥义视频</button>
+<button aria-controls="browserLibrary" aria-pressed="false">浏览器</button>
+</div>
+<section id="battleLibrary">
+<div class="anim-overview">
+<div id="animSummary"></div>
+<progress id="animUsage" aria-label="战斗动画磁盘占用" max="100" value="0"></progress>
+<p id="animNote" role="status"></p>
+</div>
+<label>缓存己方上阵忍者<input id="animationCache" type="checkbox"></label>
+<label>包含技能特效<input id="animationEffects" type="checkbox"></label>
+<label>包含公共战斗资源<input id="animationShared" type="checkbox"></label>
+<label>异步预加载<input id="animationPreload" type="checkbox"></label>
+<p class="hint">仅下载能识别的动作和特效，按游戏版本更新。关闭预加载后，仍可按需读取磁盘缓存。</p>
+<details id="animTuning"><summary>容量与加载速度</summary>
+<form id="animCap"><label>磁盘上限（MB）<input id="animMB" type="number" min="64" max="102400" step="1" required></label><button>保存</button></form>
+<label>预读内存上限<select id="animationMemoryMB" data-number><option value="8">8 MB</option><option value="16">16 MB</option><option value="24">24 MB</option><option value="32">32 MB</option><option value="48">48 MB</option><option value="64">64 MB</option></select></label>
+<label>准备顺序<select id="animationPriority"><option value="role">角色动作优先</option><option value="effect">技能特效优先</option><option value="small">小文件优先</option></select></label>
+<label>阵容检测间隔<select id="animationScanMS" data-number><option value="2000">2 秒</option><option value="4500">4.5 秒</option><option value="10000">10 秒</option><option value="30000">30 秒</option></select></label>
+<label>文件下载间隔<select id="animationIntervalMS" data-number><option value="0">连续下载</option><option value="150">150 毫秒</option><option value="500">500 毫秒</option><option value="1000">1 秒</option></select></label>
+<p class="hint">每次只下载一个文件。多开时可调低预读上限，延长检测和下载间隔。磁盘满额后暂停新增。</p>
+</details>
+<div class="actions"><button id="animRefresh">刷新</button><button id="animUnused">清理未上阵</button><button id="animClear">清空未锁定</button></div>
+<div id="animRows"></div>
+<p class="hint">展开忍者查看文件。锁定可防止清理，不影响版本更新。删除后再次换阵或登录时可能重新收集。</p>
+</section>
+<section id="videoLibrary" hidden>
+<label>自动缓存奥义视频<input id="autoVideoCache" type="checkbox"></label>
+<p class="hint">首次遇到新视频时额外下载一次，所有账号共享。关闭后保留文件。删除视频前请先关闭游戏窗口。</p>
+<label>自动缓存上限<select id="limitChoice"><option value="512">512 MB</option><option value="1024">1 GB</option><option value="3072">3 GB（默认）</option><option value="5120">5 GB</option><option value="10240">10 GB</option><option value="custom">自定义</option></select></label>
+<form id="limitForm" hidden><label>自定义容量（MB）<input id="limitInput" type="number" required min="64" max="102400" step="1"></label><button>保存</button></form>
+<p class="hint" id="limitHint">达到上限后暂停新增，不会自动删除。</p>
+<label>导入视频优先播放<input id="h264Cache" type="checkbox"></label>
+<div class="actions"><button id="importUltimateVideos">导入奥义视频</button><button id="refreshMovies">刷新列表</button></div>
+<div class="movie-tabs"><button id="autoTab" aria-pressed="true">自动缓存</button><button id="importTab" aria-pressed="false">手动导入</button></div>
+<div id="movieStats"></div>
+<input type="search" id="movieSearch" placeholder="搜索文件名或游戏版本" aria-label="搜索文件名或游戏版本">
+<div id="movies"></div>
+<div class="actions"><button id="clearLearned">清空自动缓存</button><button id="clearVideoCache" hidden>清空导入视频</button></div>
+<p id="movieStatus" role="status"></p>
+</section>
+<section id="browserLibrary" hidden>
+<div class="actions"><button id="clearCache">清理浏览器缓存</button></div>
+<p class="hint">同时清理旧临时标签分区及其中的 Cookie 和网页数据。保留角色卡登录态和奥义视频。</p>
+</section>
+</div></details>
+<details class="storage settings-panel" id="localPanel"><summary>本地设置</summary><div class="panel-content"><div id="localInfo"></div><p id="dataPath"></p><div class="actions"><button id="openData">打开数据目录</button></div></div></details>
+<details class="settings settings-panel" id="aboutPanel"><summary>关于作者</summary><div class="panel-content"><dl class="about-list">
+<div><dt>维护</dt><dd>烧烤伴侣（Decarre），基于 EasyLauncher 1.4.1 修复与开发</dd></div>
+<div><dt>原作者</dt><dd>依赖小黑</dd></div>
+<div><dt>原项目交流群</dt><dd><a id="joinQQGroup" href="https://qm.qq.com/q/CS8njSy8ik" rel="noopener noreferrer">https://qm.qq.com/q/CS8njSy8ik</a></dd></div>
+<div><dt>QQ</dt><dd>2477932729</dd></div>
+<div><dt>原项目</dt><dd><a id="projectHome" href="https://github.com/yilaixiaohei/EasyLauncher" rel="noopener noreferrer">https://github.com/yilaixiaohei/EasyLauncher</a></dd></div>
+<div><dt>参考</dt><dd>火影OL助手<br><a id="referenceProject" href="https://github.com/kirito10010/naruto-launcher" rel="noopener noreferrer">NarutoOnlineLauncher</a><br>GameLauncher<br>360游戏大厅<br>KonohaHubLauncher</dd></div>
+
+</dl></div></details>
+<details class="settings settings-panel"><summary id="usageNoticeTitle">使用声明</summary><div id="usageNotice" class="panel-content"></div></details>
+<dialog id="settingsDialog" class="settings-dialog" aria-labelledby="dialogTitle"><div class="dialog-heading"><h2 id="dialogTitle"></h2><button type="button" id="dialogClose" class="dialog-close" aria-label="关闭说明">×</button></div><p id="dialogMessage" class="dialog-message"></p><div class="dialog-actions"><button type="button" id="dialogCancel">取消</button><button type="button" id="dialogAccept" class="dialog-accept">知道了</button></div></dialog>
+<p id="message" role="status"></p></main>
+<footer>
+  <button id="quit">退出程序</button>
+  <span class="footer-credit">烧烤伴侣维护</span>
+  <div class="footer-update">
+    <div id="updateToast" role="status"></div>
+    <button type="button" id="versionLink" title="前往 QQ 群">
+      <span class="update-bell" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        <span id="updateDot" hidden></span>
+      </span>
+      <span id="appVersion"></span>
+    </button>
+  </div>
+</footer>
+<script src="scrollbars.js"></script><script src="ui-common.js"></script><script src="setting-help.js"></script><script src="shortcut-keys.js"></script><script src="shortcut-settings.js"></script><script src="launcher.js"></script><script src="movie-library.js"></script><script src="animation-library.js"></script></body></html>

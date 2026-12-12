@@ -1,0 +1,6 @@
+﻿!define EASY_WRITE_ERROR "所选目录不可写，请选择可写目录。不会改用用户目录保存数据。"
+!define EASY_DELETE_DATA "是否删除此安装目录中的全部 KeepTheFireLauncher 数据？$\r$\n包括账号、设置和缓存。选“否”保留用于重新安装。"
+!define EASY_CLOSE_STATUS "正在退出此安装目录中的 KeepTheFireLauncher…"
+!define EASY_CLOSE_ERROR "无法退出 KeepTheFireLauncher 或文件仍被占用，安装已停止。请彻底退出程序后重试；必要时使用管理员权限运行安装包。"
+!define EASY_VERIFY_STATUS "正在校验安装文件…"
+!define EASY_VERIFY_ERROR "安装文件校验失败，本次安装未完成。请关闭占用程序后重新安装。"

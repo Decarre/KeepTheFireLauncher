@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),{execFileSync}=require('child_process');
+const root=path.resolve(__dirname,'..'),cache=path.join(root,'.cache/replay-review');
+const jar=path.join(process.env.FFDEC_HOME || path.join(root,'../.cache/hide-players-review/ffdec'),'ffdec.jar');
+const compiler=path.join(root,'.cache/visibility-compiler'),cp=compiler+path.delimiter+jar;
+const run=(command,args)=>execFileSync(command,args,{cwd:root,windowsHide:true,stdio:'inherit'});
+const original=fs.readFileSync(process.argv[2] || path.join(cache,'battle-original.swf'));
+const decoded=require('../src/main/assist-levels-swf').decodeMovie(original);fs.mkdirSync(cache,{recursive:true});fs.mkdirSync(compiler,{recursive:true});
+fs.writeFileSync(path.join(cache,'battle.swf'),decoded);
+run('javac',['-cp',jar,'-d',compiler,'scripts/PatchBattleReplay.java','scripts/CompileVisibility.java']);
+run('java',['-Djava.awt.headless=true','-cp',cp,'CompileVisibility','src/flash/EasyBattleReplay.as','src/flash/battle-replay.abc']);
+run('java',['-Djava.awt.headless=true','-cp',cp,'PatchBattleReplay',path.join(cache,'battle.swf'),'src/flash/battle-player.swf']);
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+fs.writeFileSync(path.join(root,'src/flash/battle-player.json'),JSON.stringify({original:hash(original),decoded:hash(decoded),patched:hash(fs.readFileSync(path.join(root,'src/flash/battle-player.swf')))},null,2)+'\n');

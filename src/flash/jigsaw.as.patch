@@ -1,0 +1,480 @@
+--- a/com/tencent/morefun/naruto/plugin/operatingActivity/activitys/ninjaJigsaw/NinjaJigsawActivityView.as
++++ b/com/tencent/morefun/naruto/plugin/operatingActivity/activitys/ninjaJigsaw/NinjaJigsawActivityView.as
+@@ -12,12 +12,17 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+    import def.PluginDef;
+    import flash.display.DisplayObject;
+    import flash.display.MovieClip;
++   import flash.display.Sprite;
+    import flash.events.Event;
+    import flash.events.MouseEvent;
+    import flash.geom.Point;
++   import flash.text.TextField;
++   import flash.text.TextFormat;
++   import flash.utils.clearTimeout;
+    import flash.utils.ByteArray;
+    import flash.utils.Dictionary;
+    import flash.utils.getDefinitionByName;
++   import flash.utils.setTimeout;
+    import miniGame.cmds.StartupMiniGameCommand;
+    import user.command.FloatItemAnimationCommand;
+    
+@@ -34,6 +39,16 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+       
+       private var _jigsawCFGDic:Dictionary;
+       
++      private var autoButton:Sprite;
++      private var autoLabel:TextField;
++      private var autoDifficulty:int = -1;
++      private var awaitedState:int;
++      private var refreshTimer:uint;
++      private var watchdog:uint;
++      private var query:NinjaJigsawQueryCommand;
++      private var claim:NinjaJigsawRecieveCommand;
++      private var gameOpen:Boolean;
++
+       public function NinjaJigsawActivityView()
+       {
+          super(NinjaJigsawLoadCommand);
+@@ -67,6 +82,7 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+             _loc2_++;
+          }
+          this._view.goBackBtn.addEventListener(MouseEvent.CLICK,this.gotoZhouMoFuLi);
++         this.createAutoButton();
+          this.reload();
+       }
+       
+@@ -87,20 +103,158 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+          new SwitchActivityCommand(Const.ZHOU_MO_FU_LI).call();
+       }
+       
++      private function createAutoButton() : void
++      {
++         this.autoButton = new Sprite();
++         this.autoButton.graphics.beginFill(0x2a5171);
++         this.autoButton.graphics.lineStyle(1,0xd0ab71);
++         this.autoButton.graphics.drawRoundRect(0,0,104,26,8);
++         this.autoButton.graphics.endFill();
++         this.autoButton.buttonMode = true;
++         this.autoButton.mouseChildren = false;
++         this.autoLabel = new TextField();
++         this.autoLabel.defaultTextFormat = new TextFormat("_sans",13,0xffffff,true,null,null,null,null,"center");
++         this.autoLabel.width = 104;
++         this.autoLabel.height = 24;
++         this.autoLabel.y = 3;
++         this.autoLabel.text = "一键完成";
++         this.autoButton.addChild(this.autoLabel);
++         var back:DisplayObject = this._view.goBackBtn;
++         var corner:Point = this._view.globalToLocal(back.localToGlobal(new Point(0,0)));
++         this.autoButton.x = corner.x - 112;
++         this.autoButton.y = corner.y + (back.height - 26) / 2;
++         this._view.addChild(this.autoButton);
++         this.autoButton.addEventListener(MouseEvent.CLICK,this.beginAuto);
++         this.updateAutoButton();
++      }
++
++      private function updateAutoButton() : void
++      {
++         if(this.autoButton == null)
++         {
++            return;
++         }
++         this.autoButton.mouseEnabled = this._data != null && this.query == null && this.claim == null &&
++            !this.gameOpen && this.autoDifficulty < 0;
++         this.autoButton.alpha = this.autoButton.mouseEnabled || this.autoDifficulty >= 0 ? 1 : 0.55;
++      }
++
++      private function beginAuto(event:MouseEvent) : void
++      {
++         if(!this.autoButton.mouseEnabled)
++         {
++            return;
++         }
++         this.autoDifficulty = 0;
++         this.awaitedState = 0;
++         this.autoLabel.text = "处理中…";
++         this.watchdog = setTimeout(this.autoTimeout,25000);
++         this.reload();
++      }
++
++      private function autoTimeout() : void
++      {
++         this.finishAuto("等待超时，可重新打开拼图");
++      }
++
++      private function finishAuto(label:String) : void
++      {
++         clearTimeout(this.watchdog);
++         clearTimeout(this.refreshTimer);
++         this.refreshTimer = 0;
++         this.autoDifficulty = -1;
++         if(this.autoLabel != null)
++         {
++            this.autoLabel.text = label;
++         }
++         this.updateAutoButton();
++      }
++
++      private function advanceAuto() : void
++      {
++         if(this.awaitedState != 0)
++         {
++            var current:NinjaJigsawActivityInfo = this._data.list[this.autoDifficulty];
++            if(current.state < this.awaitedState)
++            {
++               // The game report and the activity query are separate server messages.
++               // Allow one delayed query before giving up on a missing state transition.
++               if(this.refreshTimer == 0)
++               {
++                  this.refreshTimer = setTimeout(this.reload,1000);
++               }
++               else
++               {
++                  this.finishAuto("未确认，可重试");
++               }
++               return;
++            }
++            clearTimeout(this.refreshTimer);
++            this.refreshTimer = 0;
++            this.awaitedState = 0;
++         }
++         while(this.autoDifficulty < 3)
++         {
++            var item:NinjaJigsawItem = this._items[this.autoDifficulty];
++            var state:int = item.data.state;
++            if(state == 2)
++            {
++               ++this.autoDifficulty;
++               continue;
++            }
++            clearTimeout(this.watchdog);
++            this.watchdog = setTimeout(this.autoTimeout,25000);
++            if(state == 1)
++            {
++               this.awaitedState = 2;
++               this.requestReward(item.data.difficulty);
++            }
++            else if(state == 0)
++            {
++               this.awaitedState = 1;
++               this.startPuzzle(item,true);
++            }
++            else
++            {
++               this.finishAuto("状态异常，可重试");
++            }
++            return;
++         }
++         this.finishAuto("全部已领取");
++      }
++
+       private function reload() : void
+       {
+-         var _loc1_:NinjaJigsawQueryCommand = new NinjaJigsawQueryCommand();
+-         _loc1_.addEventListener(CommandEvent.FINISH,this.queryCompleteHandler);
+-         _loc1_.call();
++         if(this._view == null || this.query != null)
++         {
++            return;
++         }
++         this.query = new NinjaJigsawQueryCommand();
++         this.query.addEventListener(CommandEvent.FINISH,this.queryCompleteHandler);
++         this.query.addEventListener(CommandEvent.FAILD,this.queryCompleteHandler);
++         this.updateAutoButton();
++         this.query.call();
+       }
+       
+       private function queryCompleteHandler(param1:CommandEvent) : void
+       {
+          var _loc2_:NinjaJigsawQueryCommand = param1.currentTarget as NinjaJigsawQueryCommand;
+-         if(_loc2_.ecode != 0)
++         _loc2_.removeEventListener(CommandEvent.FINISH,this.queryCompleteHandler);
++         _loc2_.removeEventListener(CommandEvent.FAILD,this.queryCompleteHandler);
++         if(_loc2_ !== this.query)
+          {
+             return;
+          }
++         this.query = null;
++         if(param1.type != CommandEvent.FINISH || _loc2_.ecode != 0 || _loc2_.list == null || _loc2_.list.length != 3)
++         {
++            if(this.autoDifficulty >= 0)
++            {
++               this.finishAuto("查询失败，可重试");
++            }
++            this.updateAutoButton();
++            return;
++         }
+          this._data = _loc2_;
+          var _loc3_:int = 0;
+          while(_loc3_ < this._items.length)
+@@ -108,23 +262,50 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+             this._items[_loc3_].data = this._data.list[_loc3_];
+             _loc3_++;
+          }
++         this.updateAutoButton();
++         if(this.autoDifficulty >= 0)
++         {
++            this.advanceAuto();
++         }
+       }
+       
+       private function recieveRewadsHandler(param1:Event) : void
+       {
+-         var _loc2_:NinjaJigsawItem = param1.currentTarget as NinjaJigsawItem;
+-         var _loc3_:NinjaJigsawRecieveCommand = new NinjaJigsawRecieveCommand(_loc2_.data.difficulty);
+-         _loc3_.addEventListener(CommandEvent.FINISH,this.recieveCompleteHandler);
+-         _loc3_.call();
++         var item:NinjaJigsawItem = param1.currentTarget as NinjaJigsawItem;
++         if(this.autoDifficulty < 0 && !this.gameOpen && this.claim == null && this.query == null && item.data != null)
++         {
++            this.requestReward(item.data.difficulty);
++         }
++      }
++
++      private function requestReward(difficulty:int) : void
++      {
++         this.claim = new NinjaJigsawRecieveCommand(difficulty);
++         this.claim.addEventListener(CommandEvent.FINISH,this.recieveCompleteHandler);
++         this.claim.addEventListener(CommandEvent.FAILD,this.recieveCompleteHandler);
++         this.updateAutoButton();
++         this.claim.call();
+       }
+       
+       private function recieveCompleteHandler(param1:CommandEvent) : void
+       {
+          var _loc2_:NinjaJigsawRecieveCommand = param1.currentTarget as NinjaJigsawRecieveCommand;
+-         if(_loc2_.ecode != 0)
++         _loc2_.removeEventListener(CommandEvent.FINISH,this.recieveCompleteHandler);
++         _loc2_.removeEventListener(CommandEvent.FAILD,this.recieveCompleteHandler);
++         if(_loc2_ !== this.claim)
+          {
+             return;
+          }
++         this.claim = null;
++         if(param1.type != CommandEvent.FINISH || _loc2_.ecode != 0)
++         {
++            if(this.autoDifficulty >= 0)
++            {
++               this.finishAuto("领取失败，可重试");
++            }
++            this.updateAutoButton();
++            return;
++         }
+          var _loc3_:DisplayObject = this._view.item2.item2;
+          var _loc4_:Point = new Point(_loc3_.x + _loc3_.width / 2,_loc3_.y + _loc3_.height + 5);
+          _loc4_ = _loc3_.parent.localToGlobal(_loc4_);
+@@ -133,9 +314,17 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+       }
+       
+       private function startGameHandler(param1:Event) : void
++      {
++         var item:NinjaJigsawItem = param1.currentTarget as NinjaJigsawItem;
++         if(this.autoDifficulty < 0 && !this.gameOpen && this.query == null && this.claim == null && item.data != null)
++         {
++            this.startPuzzle(item,false);
++         }
++      }
++
++      private function startPuzzle(_loc2_:NinjaJigsawItem, automatic:Boolean) : void
+       {
+          var _loc5_:ActivityJigsawCFG = null;
+-         var _loc2_:NinjaJigsawItem = param1.currentTarget as NinjaJigsawItem;
+          var _loc3_:Object = {"time":_loc2_.data.limit};
+          var _loc4_:Vector.<ActivityJigsawCFG> = Vector.<ActivityJigsawCFG>([]);
+          for each(_loc5_ in this._jigsawCFGDic)
+@@ -145,6 +334,14 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+                _loc4_.push(_loc5_);
+             }
+          }
++         if(_loc4_.length == 0)
++         {
++            if(automatic)
++            {
++               this.finishAuto("缺少拼图资源");
++            }
++            return;
++         }
+          _loc5_ = _loc4_[int(Math.random() * _loc4_.length)];
+          switch(_loc2_.data.difficulty)
+          {
+@@ -167,12 +364,43 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+                _loc3_.ofty = _loc5_.simpleY;
+          }
+          _loc3_.url = FileManager.getQualifiedUrl("assets/miniGame/" + Const.NINJA_JIGSAW + "/" + _loc5_.id + ".jpg");
+-         new StartupMiniGameCommand(Const.NINJA_JIGSAW,this.reload,_loc3_,_loc2_.data.difficulty).call();
++         if(automatic)
++         {
++            _loc3_.easyJigsaw = 1;
++         }
++         this.gameOpen = true;
++         this.updateAutoButton();
++         var command:StartupMiniGameCommand = new StartupMiniGameCommand(Const.NINJA_JIGSAW,this.puzzleClosed,_loc3_,_loc2_.data.difficulty);
++         command.addEventListener(CommandEvent.FAILD,this.puzzleStartFailed);
++         command.call();
++      }
++
++      private function puzzleStartFailed(event:CommandEvent) : void
++      {
++         this.gameOpen = false;
++         if(this.autoDifficulty >= 0)
++         {
++            this.finishAuto("启动失败，可重试");
++         }
++         this.updateAutoButton();
++      }
++
++      private function puzzleClosed() : void
++      {
++         this.gameOpen = false;
++         this.reload();
+       }
+       
+       override public function close() : void
+       {
+-         this.dispose();
++         this.finishAuto("一键完成");
++         this.query = null;
++         this.claim = null;
++         this.gameOpen = false;
++         if(this._view != null)
++         {
++            this.dispose();
++         }
+          super.close();
+       }
+       
+@@ -180,6 +408,10 @@ package com.tencent.morefun.naruto.plugin.operatingActivity.activitys.ninjaJigsa
+       {
+          var _loc1_:NinjaJigsawItem = null;
+          closeButton = null;
++         this._available = false;
++         this.autoButton.removeEventListener(MouseEvent.CLICK,this.beginAuto);
++         this.autoButton = null;
++         this.autoLabel = null;
+          while(this._items.length)
+          {
+             _loc1_ = this._items.pop();
+--- a/com/Main.as
++++ b/com/Main.as
+@@ -12,6 +12,7 @@ package com
+    import flash.events.Event;
+    import flash.events.MouseEvent;
+    import flash.external.ExternalInterface;
++   import flash.utils.clearTimeout;
+    import flash.utils.setTimeout;
+    
+    [SWF(width="1000", height="600", backgroundColor="#ffffff", frameRate="24")]
+@@ -76,6 +77,9 @@ package com
+       
+       private var _endBox:EndBox;
+       
++      private var easyAutomatic:Boolean;
++      private var easyTimer:uint;
++
+       public function Main()
+       {
+          super();
+@@ -101,6 +105,8 @@ package com
+          this._time = stage.loaderInfo.parameters["time"];
+          this._pieces = stage.loaderInfo.parameters["num"];
+          this._url = stage.loaderInfo.parameters["url"];
++         this.easyAutomatic = this._id == 800034 && this._pieces >= 4 && this._pieces <= 6 &&
++            stage.loaderInfo.parameters["easyJigsaw"] == "1";
+          GameData.oftx = stage.loaderInfo.parameters["oftx"];
+          GameData.ofty = stage.loaderInfo.parameters["ofty"];
+          var _loc2_:String = stage.loaderInfo.url;
+@@ -112,12 +118,14 @@ package com
+          }
+          this._totalTime = this._time;
+          this.upDateTime();
+-         NetWork.loadDisplay(this._url,this.loadComplete,null,this.loadProgress);
++         NetWork.loadDisplay(this._url,this.loadComplete,this.easyImageFailed,this.loadProgress);
+          this.close_btn.addEventListener(MouseEvent.CLICK,this.closeGame);
+       }
+       
+       private function closeGame(param1:MouseEvent) : void
+       {
++         clearTimeout(this.easyTimer);
++         this.easyAutomatic = false;
+          this.close_btn.removeEventListener(MouseEvent.CLICK,this.closeGame);
+          this.removeEventListener("startGame",this.startClick);
+          this.removeEventListener("endTip",this.endTip);
+@@ -159,6 +167,18 @@ package com
+          this.setChildIndex(this.start_mc,this.numChildren - 1);
+          this.setChildIndex(this.close_btn,this.numChildren - 1);
+          this.addEventListener("startGame",this.startClick);
++         if(this.easyAutomatic)
++         {
++            this.startClick();
++         }
++      }
++
++      private function easyImageFailed(message:String) : void
++      {
++         if(this.easyAutomatic)
++         {
++            this.closeGame(null);
++         }
+       }
+       
+       public function submitScore(param1:int) : void
+@@ -175,12 +195,18 @@ package com
+       
+       private function startClick(param1:Event = null) : void
+       {
++         this.removeEventListener("startGame",this.startClick);
++         this.start_mc.stop();
+          this.start_mc.visible = false;
+          this.start_mc.removeEventListener(MouseEvent.CLICK,this.startClick);
+          ColorSettings.setSaturation(this.start_mc,0);
+          this.start_mc.buttonMode = false;
+          PieceControl.getInstance().flyToBox();
+          this.startTime();
++         if(this.easyAutomatic)
++         {
++            this.easyTimer = setTimeout(PieceControl.getInstance().easyPlacePieces,2200);
++         }
+       }
+       
+       private function startTime() : void
+@@ -274,6 +300,10 @@ package com
+          this._endBox.close_btn.addEventListener(MouseEvent.CLICK,this.sureClick);
+          this.addChild(this._endBox);
+          this.setChildIndex(this.close_btn,this.numChildren - 1);
++         if(this.easyAutomatic)
++         {
++            this.sureClick(null);
++         }
+       }
+       
+       private function sureClick(param1:MouseEvent) : void
+--- a/com/piece/PieceControl.as
++++ b/com/piece/PieceControl.as
+@@ -192,6 +192,28 @@ package com.piece
+          }
+       }
+       
++      public function easyPlacePieces() : void
++      {
++         if(stage == null)
++         {
++            return;
++         }
++         if(this._downPiece != null)
++         {
++            this._downPiece.stopDrag();
++         }
++         for each(var piece:Piece in this._pieceArr)
++         {
++            if(piece.hasEventListener(MouseEvent.MOUSE_DOWN))
++            {
++               this._downPiece = piece;
++               piece.x = GameData._sx;
++               piece.y = GameData._sy;
++               this.stageMouseUp(null);
++            }
++         }
++      }
++
+       private function createPiece(param1:Bitmap, param2:int, param3:int) : Piece
+       {
+          this._piece = new Piece();

@@ -1,0 +1,131 @@
+{
+  "name": "easylauncher",
+  "version": "1.4.2",
+  "description": "EasyLauncher desktop game launcher",
+  "main": "main.js",
+  "scripts": {
+    "build:native": "node scripts/build-native.js",
+    "test:native-speed": "node scripts/test-native-speed.js",
+    "start": "node scripts/start.js",
+    "check": "node scripts/check.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.js",
+    "build:dir": "node scripts/build.js --dir",
+    "test:flash": "node scripts/run-flash-speed-probe.js",
+    "test:flash-quality": "node scripts/run-flash-quality-probe.js",
+    "test:player-visibility": "node scripts/run-visibility-probe.js",
+    "test:video": "node scripts/run-visibility-probe.js --video",
+    "test:tabs": "node scripts/run-visibility-probe.js --tabs",
+    "test:selection-resume": "node scripts/test-selection-resume.js",
+    "test:login-environment": "node scripts/test-login-environment.js",
+    "test:account-login": "node scripts/run-visibility-probe.js --account-login",
+    "test:accounts": "node scripts/run-visibility-probe.js --accounts",
+    "test:appearance": "node scripts/run-visibility-probe.js --appearance",
+    "test:shortcuts": "node scripts/run-visibility-probe.js --shortcuts",
+    "test:speed-toggle": "node scripts/run-visibility-probe.js --speed-toggle",
+    "test:speed-mode": "node scripts/run-visibility-probe.js --speed-mode",
+    "test:scheduling": "node scripts/run-visibility-probe.js --speed-mode --scheduler",
+    "test:render": "node scripts/run-visibility-probe.js --render",
+    "test:preferences": "node scripts/run-visibility-probe.js --preferences",
+    "test:tray": "node scripts/run-visibility-probe.js --tray",
+    "test:viewport": "node scripts/run-visibility-probe.js --viewport",
+    "test:boss": "node scripts/run-visibility-probe.js --boss",
+    "build:visibility": "node scripts/build-visibility.js",
+    "test:daily-panel": "node scripts/run-visibility-probe.js --daily-panel",
+    "test:sealed-ninja": "node scripts/run-visibility-probe.js --sealed-ninja",
+    "build:team-dungeon-probe": "node scripts/build-team-dungeon-probe.js",
+    "test:team-dungeon": "node scripts/run-visibility-probe.js --team-dungeon",
+    "test:abundance": "node scripts/run-visibility-probe.js --team-dungeon --abundance",
+    "build:assist-levels": "node scripts/build-assist-levels.js",
+    "test:assist-levels": "node scripts/run-visibility-probe.js --assist-levels",
+    "build:fashion-filters": "node scripts/build-fashion-filters.js",
+    "test:fashion-filters": "node scripts/run-visibility-probe.js --fashion-filters",
+    "dev": "node scripts/start.js",
+    "dev:keep": "node scripts/start.js --keep-data"
+  },
+  "keywords": [
+    "EasyLauncher",
+    "flash",
+    "launcher"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "lzma-purejs": "0.9.3",
+    "yauzl": "2.10.0"
+  },
+  "devDependencies": {
+    "electron": "11.5.0",
+    "electron-builder": "22.14.13"
+  },
+  "build": {
+    "appId": "com.keepthefirelauncher.desktop",
+    "productName": "KeepTheFireLauncher",
+    "directories": {
+      "output": "dist"
+    },
+    "icon": "resources/icons/EasyLauncher-app.ico",
+    "files": [
+      "main.js",
+      "src/**/*",
+      "package.json",
+      "THIRD-PARTY-NOTICES.md"
+    ],
+    "extraResources": [
+      { "from": "resources/native/", "to": ".", "filter": ["ffmpeg.exe"] },
+      {
+        "from": "resources/videos/",
+        "to": "videos",
+        "filter": ["manifest.json"]
+      },
+      {
+        "from": "resources/flash/",
+        "to": "flash"
+      },
+      {
+        "from": "resources/native/",
+        "to": "native",
+        "filter": [
+          "easy-clock.dll",
+          "easy-clockctl.exe",
+          "easy-dpapi.exe",
+          "easy-flash-shell.exe",
+          "easy-audio-volume.exe",
+          "MinHook-LICENSE.txt"
+        ]
+      },
+      {
+        "from": "resources/icons/",
+        "to": "icons"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "KeepTheFireLauncher-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "script": "build/installer.nsi",
+      "artifactName": "KeepTheFireLauncher-Setup-${version}.${ext}",
+      "differentialPackage": false,
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ]
+    },
+    "publish": null,
+    "afterSign": "scripts/installer-manifest.js"
+  },
+  "author": "EasyLauncher"
+}
