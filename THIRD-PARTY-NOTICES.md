@@ -15,3 +15,7 @@ EasyLauncher 使用 Electron、Chromium、Node.js 及构建工具，它们的许
 resources/flash 中的 DLL 为原包附带的第三方二进制，没有对应源码；不能把启动器的 ISC 声明解释为这些组件的分发授权。公开分发前应核实它们的授权，并保留要求的声明。
 
 当前变速组件 resources/native/easy-clock.dll 与 easy-clockctl.exe 由本仓库 native/ 中的源码构建，不再使用原包的 speedhook.dll、speedctl.exe，也没有复制 HYOL-Assistant 的 DLL 或实现代码。底层 Hook 库使用 MinHook v1.3.4（Tsuda Kageyu，包含 Vyacheslav Patkov 的 HDE），源于 https://github.com/TsudaKageyu/minhook 的 c3fcafdc10146beb5919319d0683e44e3c30d537。其完整 BSD 许可保留于 native/vendor/minhook/LICENSE.txt，并随二进制以 resources/native/MinHook-LICENSE.txt 分发。
+
+## 限时活动
+
+本地试用版的忍战、组织通灵兽、九尾、仙界分项设置及相关测试改编自 [WizLiang/EasyLauncher v1.4.5](https://github.com/WizLiang/EasyLauncher/tree/v1.4.5)（1e8ebc7）。保留桥接源文件及构建脚本于 scripts/gvg 和 scripts/activity。续火单独适配了角色绑定、任务互斥、活动窗口、状态通知与停止逻辑。

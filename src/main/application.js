@@ -54,6 +54,8 @@ function start({ app, paths, settings, resource }) {
   const guests = new Map();
   const selectedGuests = new Map();
   const visibleGuests = new WeakMap();
+  const rounds = new (require('./activity-round').ActivityRounds)();
+  const activities = new (require('./timed-activities').Activities)(path.join(paths.root,'timed-activities.json'),()=>settings.get('autoFairyActivity'));
   let recorder;
   let updateCheck, updateShown = false;
   const activeGuest = () => {
@@ -306,13 +308,24 @@ function start({ app, paths, settings, resource }) {
       replayController.battleReplays=new (require('./battle-replay-capture').BattleReplayCapture)(replayController,replayStore,()=>settings.get('battleReplayCapture'),log);
       animations.attach(replayController);
       guest.once('destroyed', () => qualityControllers.delete(guest));
-      guest.once('destroyed', () => visibilityControllers.delete(guest));
+      guest.once('destroyed', () => {
+        rounds.cancel(guest);
+        activities.release(replayController);
+        visibilityControllers.delete(guest);
+      });
       attachLoginMemory(guest, accounts, changed, log, () => sessionIdentities.get(guest.session), {
         confirmLogin: () => { const controller = visibilityControllers.get(guest); return !!controller && controller.hasAuthenticatedPlayer(); },
         onAuthenticated: (qq, zoneId) => {
           const card = accounts.findZone(qq, zoneId);
           const controller=visibilityControllers.get(guest);
           if(controller){
+            rounds.cancel(guest);
+            activities.bind(controller,qq+':'+zoneId,token=>{
+              if(guest.isDestroyed()||activeGuest()!==guest.id||visibleGuests.get(win)!==guest.id)return;
+              return runActivity(win,guest.id,{kind:'beast',action:'auto',token},true);
+            },notice=>{
+              if(!guest.isDestroyed()&&!win.isDestroyed())win.webContents.send('gvg-status',guest.id,notice?.message);
+            },()=>rounds.jobs.has(guest)||!controller.loginConfirmed||controller.dailyQueue.active||controller.dailyQueue.stopping||controller.trusteeship?.active);
             if (settings.get('ninjaPins')) {
               controller.ninjaPins.bind(ninjaPins, qq, zoneId, controller.potionGameContexts)
                 .catch(() => log('忍者置顶：角色配置读取失败'));
@@ -385,6 +398,67 @@ function start({ app, paths, settings, resource }) {
     win.loadFile(renderer('game.html')).catch(failGameWindow);
     return win;
   }
+  function officialGuest(guest) {
+  try {
+    const url = new URL(guest.getURL());
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+    if (url.hostname === 'minigame.qq.com') {
+      return url.pathname.replace(/\/$/, '') === '/plat/social_hall/app_frame' &&
+        url.searchParams.get('appid') === '10190';
+    }
+    return url.hostname === 'game.huoying.qq.com' || url.hostname === 'huoying.qq.com';
+  } catch (_) { return false; }
+}
+
+  async function runActivity(win,id,options,scheduled=false){
+      if(!games.has(win))throw Error('请在游戏窗口操作');
+      const guest=[...(guests.get(win)||[])].find(item=>item.id===id&&!item.isDestroyed());
+      if(!guest)throw Error('请先选择游戏标签');
+      if(options.action==='stop'){rounds.cancel(guest);return;}
+      if(options.action!=='auto'||!['beast','fox'].includes(options.kind))throw Error('不支持的活动');
+      const controller=visibilityControllers.get(guest);
+      const binding=activities.bindings.get(controller);
+      const {action,kind,token}=options;
+      if(!binding||binding.token!==token)throw Error('请重新打开当前角色的活动页');
+      if(binding.gvg?.attempt||binding.gvg?.request){
+        if(scheduled)return;
+        throw Error('正在检查忍战或确认进场，请稍后再试');
+      }
+      if(scheduled&&(!activities.canCapture(binding,Date.now())||rounds.jobs.has(guest)))return;
+
+      const valid=()=>(!recorder||recorder.state(guest).mode==='idle') && !guest.isDestroyed() && !win.isDestroyed() &&
+        activeGuest()===id && visibleGuests.get(win)===id && visibilityControllers.get(guest)===controller &&
+        activities.bindings.get(controller)===binding && binding.token===token && controller.loginConfirmed && controller.hasAuthenticatedPlayer() &&
+        !controller.dailyQueue.active && !controller.dailyQueue.stopping && !controller.trusteeship?.active &&
+        !activities.busy(controller,Date.now()) &&
+        officialGuest(guest);
+      if(scheduled){
+        if(!valid())return;
+        const check=()=>{if(!valid()||rounds.jobs.has(guest)||binding.gvg?.request||binding.gvg?.attempt)throw Error('等待前台角色空闲');};
+        const state=await require('./boss-entry').adapter(controller,'beast',check)('state');
+        check();
+        if(state!=='open'&&!/^inside:[1-9]\d*$/.test(state)){
+          binding.captureStatus=state==='closed'?'尚未开放，稍后再检查':'等待角色空闲或活动状态更新';
+          return;
+        }
+        if(!activities.canCapture(binding,Date.now()))return;
+      }
+      if(!valid())throw Error('请保持游戏在前台，先停止日常或托管');
+      const notify=message=>{
+        if(!win.isDestroyed())win.webContents.send('activity-round-status',id,message,rounds.jobs.has(guest));
+      };
+      const cancelBattle=()=>rounds.cancel(guest);
+      try{
+        if(action==='auto')win.on('resize',cancelBattle);
+        const reserve=kind==='beast'&&action==='auto'?()=>{
+          if(!valid())throw Error('角色或配置已变化');
+          activities.reserveCapture(binding,scheduled);
+        }:undefined;
+        const result=await rounds.run({reserve,guest,controller,valid,kind,notify,retreat:options.retreat===true});
+        notify(result);
+      }catch(error){notify(error.message);}
+      finally{win.removeListener('resize',cancelBattle);}
+  }
   function registerIpc() {
     ipcMain.on('get-flash-preload-settings', event => {
       event.returnValue = qualityControllers.has(event.sender)
@@ -456,7 +530,7 @@ function start({ app, paths, settings, resource }) {
       if (key === 'fragmentDetails' || key === 'skillTooltipScroll' || key === 'combatChangeDetails' || key === 'gameFrameRate') {
         for (const controller of visibilityControllers.values()) controller.updateDisplaySettings();
       }
-      if (key === 'autoFairyActivity') for (const controller of visibilityControllers.values()) controller.updateFairyActivity();
+      if (key === 'autoFairyActivity') activities.refreshDefaults();
       if (key === 'autoOnlineGifts') for (const controller of visibilityControllers.values()) controller.updateOnlineGifts();
       if (key === 'autoFestivalGifts' && !value) for (const controller of visibilityControllers.values()) controller.festivalGifts.stop();
       if (key === 'recordPotionGains') {
@@ -587,6 +661,20 @@ function start({ app, paths, settings, resource }) {
       }
       return controller.abundance.stop();
     });
+    const checkin = require('./checkin')(paths.root, undefined, undefined, resource('native','easy-dpapi.exe'));
+    handle('checkin', (event, action, account) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!games.has(win) || win.webContents!==event.sender) throw new Error('请从游戏窗口打开签到');
+      return checkin(action, win, account);
+    });
+    handle('timed-activities', (event,id,payload) => {
+      const win=BrowserWindow.fromWebContents(event.sender);
+      const guest=[...(guests.get(win)||[])].find(g=>g.id===id&&!g.isDestroyed());
+      if(!games.has(win)||!guest||visibleGuests.get(win)!==id)throw Error('请先选择游戏标签');
+      if(payload && rounds.jobs.has(guest))throw Error('请先停止正在运行的活动');
+      return activities.state(visibilityControllers.get(guest),payload);
+    });
+    handle('activity-round',(event,id,options)=>runActivity(BrowserWindow.fromWebContents(event.sender),id,options));
     handle('daily-queue', async (event, action, id, payload) => {
       if (!settings.get('dailyTasks') && !['state','stop'].includes(action)) throw new Error('自动日常未开启');
       const win = BrowserWindow.fromWebContents(event.sender);
@@ -595,6 +683,7 @@ function start({ app, paths, settings, resource }) {
       const guest = [...(guests.get(win) || [])].find(item => item.id === id && !item.isDestroyed());
       const controller = guest && visibilityControllers.get(guest);
       if (!controller) throw new Error('请先选择游戏标签');
+      if(action==='start' && rounds.jobs.has(guest))throw Error('请先停止限时活动');
       const queue = controller.dailyQueue;
       const needsProfile=['save','start',...configurationActions].includes(action);
       if((action==='state' || needsProfile) && controller.dailyProfileReady)await controller.dailyProfileReady;
@@ -882,6 +971,7 @@ function start({ app, paths, settings, resource }) {
         } else if (visibleGuests.get(win) === guest.id) visibleGuests.delete(win);
         if(!data.throttled)selectedGuests.set(win,guest.id);
         else if(selectedGuests.get(win)===guest.id)selectedGuests.delete(win);
+        rounds.checkForeground();
         if (fpsWindows.has(win)) syncFpsMonitor(win);
         recorder?.foregroundChanged();
         if(scheduler)scheduler.schedule();

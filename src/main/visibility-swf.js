@@ -73,6 +73,10 @@ function injectBridge(movie, payload = bridge) {
   const movement = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.movementInterpolation\0'), movementBridge]));
   // Keep the extra class in its own ABC. Combining independently compiled scripts
   // changes AVM2 scope initialization in legacy Flash and breaks the existing bridge.
+  const gvg = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.gvg\0'),
+    Buffer.from(require('./gvg-bridge.json'), 'base64')]));
+  const boss = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.bossActivity\0'),
+    Buffer.from(require('./boss-adapter.json').abc, 'base64')]));
   const fairy = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.fairy\0'), fairyBridge]));
   const festival = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.festivalGifts\0'), festivalBridge]));
   const fragments = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.fragments\0'), fragmentBridge]));
@@ -89,7 +93,7 @@ function injectBridge(movie, payload = bridge) {
   const escort = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.escort\0'), escortBridge]));
   const wanted = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.wanted\0'), wantedBridge]));
   const replay = tag(82, Buffer.concat([Buffer.alloc(4), Buffer.from('EasyLauncher.battleReplay\0'), replayBridge]));
-  const patched = Buffer.concat([body.subarray(0, insertAt), replay, escort, wanted, befall, ranked, shop, doubleArena, arena, survival, quiz, team, sealed, fairy, festival, fragments, skillScroll, movement, abc, body.subarray(insertAt)]);
+  const patched = Buffer.concat([body.subarray(0, insertAt), gvg, boss, replay, escort, wanted, befall, ranked, shop, doubleArena, arena, survival, quiz, team, sealed, fairy, festival, fragments, skillScroll, movement, abc, body.subarray(insertAt)]);
   const header = Buffer.from(movie.subarray(0, 8)); header.writeUInt32LE(patched.length + 8, 4);
   return Buffer.concat([header, signature === 'CWS' ? zlib.deflateSync(patched) : patched]);
 }

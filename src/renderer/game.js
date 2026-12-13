@@ -52,6 +52,11 @@
     const miTabMode = document.getElementById('miTabMode');
     const btnRefresh = document.getElementById('btn-refresh');
     const btnRecording = document.getElementById('btn-operation-recording');
+    const checkinButton = document.getElementById('btn-checkin');
+    checkinButton.onclick = () => {
+      closeMoreMenu(); closeSpeedMenu();
+      window.KtfCheckin.open(checkinButton, (action, account) => window.easyIPC.invoke('checkin', action, account));
+    };
     const btnDaily = document.getElementById('btn-daily');
     const btnMapPlayers = document.getElementById('btn-map-players');
     let mapPlayersEnabled = false, mapPlayersVersion = 0;
@@ -99,6 +104,11 @@
       if (!dailyEnabled) return;
       closeMoreMenu(); closeSpeedMenu();
       window.EasyDailyPanel.open({guestId:activeGuestId(),invoke:(...args)=>ipcRenderer.invoke(...args),restoreFocus:btnDaily});
+    });
+    const btnTimed = document.getElementById('btn-timed');
+    btnTimed.addEventListener('click', () => {
+      closeMoreMenu(); closeSpeedMenu();
+      window.EasyTimed.open(activeGuestId(), btnTimed);
     });
     let recordingEnabled = false, recordingPanel, recordingModule;
     function setRecordingEnabled(enabled) {
@@ -669,6 +679,7 @@
 
     // 切换标签
     function switchTab(tabId) {
+      if(tabId!==activeTabId) window.EasyTimed.close();
       if (activeTabId === tabId) return;
 
       const prevTab = tabs.find(t => t.id === activeTabId);
@@ -1663,6 +1674,7 @@
       }
 
       if (action === 'escape') {
+        if (window.KtfCheckin.close()) return;
         const modal = document.querySelector('.add-account-modal');
         if (modal) {
           const cancel = document.getElementById('modalCancel');

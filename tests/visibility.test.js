@@ -20,7 +20,7 @@ test('unknown content is unchanged; bridge insertion preserves original timeline
   assert.equal(patchEntry(original), null);
   const patched = injectBridge(original);
   let restored = patched;
-  for (const label of ['EasyLauncher.visibility', 'EasyLauncher.movementInterpolation', 'EasyLauncher.fairy', 'EasyLauncher.festivalGifts', 'EasyLauncher.fragments', 'EasyLauncher.skillTooltipScroll', 'EasyLauncher.sealedNinja', 'EasyLauncher.teamDungeon', 'EasyLauncher.ninjaQuiz', 'EasyLauncher.survival', 'EasyLauncher.rankedBattle', 'EasyLauncher.arena', 'EasyLauncher.doubleArena', 'EasyLauncher.shop', 'EasyLauncher.befall', 'EasyLauncher.wanted', 'EasyLauncher.escort', 'EasyLauncher.battleReplay']) {
+  for (const label of ['EasyLauncher.gvg', 'EasyLauncher.bossActivity', 'EasyLauncher.visibility', 'EasyLauncher.movementInterpolation', 'EasyLauncher.fairy', 'EasyLauncher.festivalGifts', 'EasyLauncher.fragments', 'EasyLauncher.skillTooltipScroll', 'EasyLauncher.sealedNinja', 'EasyLauncher.teamDungeon', 'EasyLauncher.ninjaQuiz', 'EasyLauncher.survival', 'EasyLauncher.rankedBattle', 'EasyLauncher.arena', 'EasyLauncher.doubleArena', 'EasyLauncher.shop', 'EasyLauncher.befall', 'EasyLauncher.wanted', 'EasyLauncher.escort', 'EasyLauncher.battleReplay']) {
     const offset = restored.indexOf(Buffer.from(label + '\0'));
     assert(offset >= 10, 'Missing bridge: ' + label);
     const start = offset - 10;
