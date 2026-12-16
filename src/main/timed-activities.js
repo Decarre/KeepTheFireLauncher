@@ -1,27 +1,15 @@
 'use strict';
-const {schedule,due,foxDue,watch}=require('./beast-schedule');
+const {due,foxDue,watch}=require('./beast-schedule');
 const fs=require('fs');
 const {TimedCoordinator,TimedHistory}=require('./timed-coordinator');
 const {randomBytes}=require('crypto');
 const {atomicWrite}=require('./settings');
 const {activityWindow}=require('./fairy-activity');
 const {Gvg,windowAt}=require('./gvg');
-const beijingDate=now=>new Date(now+28800000).toISOString().slice(0,10);
-function validate(value){
- const result={};
- for(const key of ['battlefield','arena']){
-  if(typeof value?.[key]!=='boolean')throw Error('仙界开关无效');
-  result[key]=value[key];
- }
- for(const key of ['autoWar','autoCross']){
-  if(value[key]!==undefined && typeof value[key]!=='boolean')throw Error('忍战开关无效');
-  result[key]=value[key]===true;
- }
- if(value.autoFox!==undefined && typeof value.autoFox!=='boolean')throw Error('九尾开关无效');
- if(value.visual!==undefined&&typeof value.visual!=='boolean')throw Error('画面识别选项无效');
- if(value.visual)result.visual=true;
- return {...result,autoFox:value.autoFox===true,...schedule(value)};
-}
+const {beijingDate}=require('../shared/core/calendar');
+const {validate}=require('../shared/core/config');
+const {timed}=require('../shared/core/features');
+const switches=timed.map(item=>item.setting);
 class Activities{
  constructor(file,legacy,clock){
   this.clock=clock;
@@ -161,7 +149,7 @@ class Activities{
   const foxReserved=this.roles[key]?.foxDate===beijingDate(now);
   const captureStatus=reserved?(binding.captureResult||'今日已启动，不再自动重试'):binding.captureStatus;
   const foxStatus=foxReserved?(binding.foxResult||'今日已启动，不再自动重试'):binding.foxStatus;
-  return {history:this.history.list(key),historyError:this.history.error,token:binding.token,value,windows,captureStatus,reserved,foxReserved,foxStatus,fairyActive:controller.fairyActivity.active,gvg:binding.gvg?.message||'自动进场未开启'};
+  return {switches,history:this.history.list(key),historyError:this.history.error,token:binding.token,value,windows,captureStatus,reserved,foxReserved,foxStatus,fairyActive:controller.fairyActivity.active,gvg:binding.gvg?.message||'自动进场未开启'};
  }
 }
 module.exports={Activities,validate};

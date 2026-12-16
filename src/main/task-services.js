@@ -12,6 +12,16 @@ const { TeamDungeon, Abundance } = require('./team-dungeon');
 const { MeowQuiz } = require('./meow-quiz');
 const { DailyQueue } = require('./daily-queue');
 const { FairyActivity } = require('./fairy-activity');
+const {services}=require('../shared/core/features');
+function queueServices(controller){
+ const result={};
+ for(const name of services){
+  if(!controller[name])throw Error('未注册 PC 日常服务 '+name);
+  result[name]=controller[name];
+ }
+ result.trusteeship=controller.trusteeship;
+ return result;
+}
 function attachTasks(options,log){
     const daily=options.taskClock?.scope(1),timed=options.taskClock?.scope(3);
     this.contents.once('destroyed',()=>{daily?.dispose();timed?.dispose();});
@@ -29,8 +39,8 @@ function attachTasks(options,log){
     this.wanted = new Wanted(this.api, () => [...this.readyContexts], dailyLog('wanted'));
     this.trusteeship = new (require('./trusteeship').Trusteeship)(this.api, () => [...this.readyContexts], log);
     this.meowQuiz = new MeowQuiz(this.api, () => [...this.readyContexts], options.meowQuizChanged, options.meowQuizRecord, options.meowQuizBank);
-    this.dailyQueue = new DailyQueue({sealedNinja:this.sealedNinja,teamDungeon:this.teamDungeon,abundance:this.abundance,ninjaQuiz:this.ninjaQuiz,survival:this.survival,rankedBattle:this.rankedBattle,befall:this.befall,wanted:this.wanted,weekendPursuit:this.weekendPursuit,escort:this.escort,arena:this.arena,trusteeship:this.trusteeship},daily);
+    this.dailyQueue = new DailyQueue(queueServices(this),daily);
     this.fairyActivity = new FairyActivity(this.api, () => [...this.readyContexts], log,timed);
     if(daily)for(const service of Object.values(this.dailyQueue.services))service.clock=daily;
 }
-module.exports={attachTasks};
+module.exports={attachTasks,queueServices};

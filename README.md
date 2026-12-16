@@ -1,10 +1,10 @@
 # 续火 · KeepTheFireLauncher
 
-续火是由 Decarre 独立维护的《火影忍者 OL》页游启动器，主分支面向 Windows x64。当前版本为 **1.6.1**。
+续火是由 Decarre 独立维护的《火影忍者 OL》页游启动器，主分支面向 Windows x64。PC 正式版为 **1.6.1**。此测试分支同时维护 **PC 1.7.0** 和 **iOS 0.3.16**，两端共用配置与活动规则，分别构建。
 
 依赖小黑已恢复更新原版 EasyLauncher。续火以原版 **1.4.1** 为开发基线，继续独立维护，版本号、功能和发布节奏各自独立。感谢依赖小黑提供 1.3.0 源码。
 
-[更新记录](CHANGELOG.md) · [开发与构建](DEVELOPMENT.md) · [快捷键](SHORTCUTS.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
+[iOS 适配与构建](easy-ios/README.md) · [平台差异](easy-ios/PARITY.md) · [共享核心](CORE.md) · [更新记录](CHANGELOG.md) · [开发与构建](DEVELOPMENT.md) · [快捷键](SHORTCUTS.md) · [第三方组件](THIRD-PARTY-NOTICES.md)
 
 ## 如何开始
 

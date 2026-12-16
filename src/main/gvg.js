@@ -10,19 +10,7 @@ function callGvg(action,id,mode) {
   return movies.length===1 ? movies[0].easyGvg(action,id,mode) : 'unavailable';
 }
 
-// Beijing Wednesday/Saturday at 19:30. 23:00 is the launcher's polling cap.
-function windowAt(now) {
-  const today = Math.floor((now+28800000)/86400000);
-  for(let day=today;day<=today+7;day++){
-    const weekday=new Date(day*86400000).getUTCDay();
-    if(weekday!==3&&weekday!==6)continue;
-    const start=day*86400000+690*60000;
-    const end=day*86400000+15*3600000;
-    if(now<end)return {day,start,end,active:now>=start};
-  }
-  throw Error('未找到忍战开放时间');
-}
-
+const {windowAt}=require('../shared/core/calendar');
 class Gvg {
   constructor(controller,mode,clock={now:Date.now,setTimeout,clearTimeout},history=new Map(),notify,bossBusy) {
     this.controller=controller;

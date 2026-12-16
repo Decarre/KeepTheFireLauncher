@@ -78,6 +78,7 @@
    const h=await window.easyIPC.invoke('runtime-health');
    const rows=['待调度 '+h.jobs+' 项 · 动画缓存 '+h.memory+' MB · 资源排队 '+h.pending+' 项'];
    if(!h.tabs.length)rows.push('打开游戏后可查看各标签的资源适配情况。');
+   if(h.core)rows.push('共享核心 '+h.core.version+' · 配置 v'+h.core.profileVersion+' · 已登记 '+h.core.count+' 项功能');
    for(const t of h.tabs){
     rows.push('标签 '+t.id+' · '+(t.visible?'可见':'后台')+' · '+(t.ready?'已就绪':'等待登录')+' · '+(t.memory??'—')+' MB',
      '目标帧率 '+(t.rate||'原版')+' · 日常 '+t.task,...t.features.map(([k,v])=>k+'　'+v));

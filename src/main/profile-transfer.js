@@ -1,26 +1,9 @@
 'use strict';
-const {normalizeItems}=require('./daily-queue');
-const {validate}=require('./timed-activities');
 const {atomicWrite}=require('./settings');
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const hash=value=>crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function clean(data){
- if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).some(k=>!['daily','timed'].includes(k)))throw Error('配置格式不兼容');
- const result={};
- if(data.daily){
-  const {activeId,configurations}=data.daily;
-  if(!Array.isArray(configurations)||!configurations.length||configurations.length>100)throw Error('日常配置数量无效');
-  const ids=new Set();
-  result.daily={activeId,configurations:configurations.map(c=>{
-   if(typeof c.id!=='string'||!/^[a-z0-9]{1,64}$/.test(c.id)||ids.has(c.id)||typeof c.name!=='string'||!c.name.trim()||c.name.length>40)throw Error('配置名称或标识无效');
-   ids.add(c.id);
-   return {id:c.id,name:c.name,items:normalizeItems(c.items),options:{trustAfter:c.options?.trustAfter===true}};
-  })};
-  if(!ids.has(activeId))throw Error('未找到选中的日常配置');
- }
- if(data.timed)result.timed=validate(data.timed);
- return result;
-}
+const {clean,decodeProfile}=require('../shared/core/config');
+const {profileVersion}=require('../shared/core/features');
 function merge(local,remote,base={},choice){
  const result={};
  for(const k of ['daily','timed']){
@@ -59,14 +42,13 @@ class Profiles {
   const data=this.read(key);
   if(!Object.keys(data).length)return;
   const dir=this.directory(key);fs.mkdirSync(dir,{recursive:true});
-  atomicWrite(path.join(dir,Date.now()+'-'+crypto.randomBytes(4).toString('hex')+'.json'),JSON.stringify({schema:1,data}));
+  atomicWrite(path.join(dir,Date.now()+'-'+crypto.randomBytes(4).toString('hex')+'.json'),JSON.stringify({schema:profileVersion,data}));
   for(const n of this.list(key).slice(20))fs.unlinkSync(path.join(dir,n));
  }
  restore(key,name){
   if(!this.list(key).includes(name))throw Error('备份已失效');
   const snapshot=JSON.parse(fs.readFileSync(path.join(this.directory(key),name),'utf8'));
-  if(snapshot.schema!==1)throw Error('备份格式不支持');
-  this.apply(key,{...this.read(key),...clean(snapshot.data)});
+  this.apply(key,{...this.read(key),...decodeProfile(snapshot.schema,snapshot.data)});
  }
  apply(key,value){
   const data=clean(value),old=this.read(key);

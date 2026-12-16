@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<application xmlns="http://ns.adobe.com/air/application/51.1">
+    <id>local.keepthefire.easyios.runtimeprobe</id>
+    <versionNumber>0.1.0</versionNumber>
+    <filename>EasyRuntimeProbe</filename>
+    <name>EasyRuntimeProbe</name>
+    <initialWindow>
+        <content>RuntimeProbe.swf</content>
+        <visible>true</visible>
+        <renderMode>cpu</renderMode>
+    </initialWindow>
+    <supportedProfiles>mobileDevice</supportedProfiles>
+</application>

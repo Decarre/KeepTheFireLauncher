@@ -23,13 +23,7 @@ function adapter(controller,kind,check){
  };
 }
 
-function foxDelay(now){
- const bj=new Date(now+28800000);
- const minute=bj.getUTCHours()*60+bj.getUTCMinutes();
- if(bj.getUTCDay()!==4||minute<1210||minute>=1260)return null;
- return Math.max(0,(1220-minute)*60000-bj.getUTCSeconds()*1000-bj.getUTCMilliseconds());
-}
-
+const {foxDelay}=require('../shared/core/calendar');
 // Reads may be retried while the game is loading. Never retry a dispatched entry.
 async function enterBoss({kind,call,now,sleep,notify,reserve}){
  const limit=now()+18000;

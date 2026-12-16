@@ -1,5 +1,7 @@
 'use strict';
 const os=require('os');
+const {version,profileVersion,features}=require('../shared/core/features');
+const core=Object.freeze({version,profileVersion,count:features.length});
 const slots=require('./resource-slots');
 function frameRate(mode,base,visible,working){
  if(visible||mode==='performance'||working)return base;
@@ -32,7 +34,7 @@ class RuntimeHealth{
  }
  snapshot(){
   const metrics=this.app.getAppMetrics();
-  return {jobs:this.clock.jobs.size,memory:Math.round(this.animations.memory/1048576),
+  return {core,jobs:this.clock.jobs.size,memory:Math.round(this.animations.memory/1048576),
    pending:slots.movies.queue.length+slots.large.queue.length,
    tabs:[...this.controllers].filter(([g])=>!g.isDestroyed()).map(([g,c])=>{
     const m=metrics.find(x=>x.pid===g.getOSProcessId());

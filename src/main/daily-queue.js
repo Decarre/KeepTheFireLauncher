@@ -3,16 +3,8 @@ const {day}=require('./task-ledger');
 const catalog=require('../shared/daily-tasks');
 const {randomBytes}=require('crypto');
 const {outcome}=require('./task-result');
-const KEYS={'sealed-ninja':'sealedNinja','team-dungeon':'teamDungeon',abundance:'abundance','ninja-quiz':'ninjaQuiz',survival:'survival','ranked-battle':'rankedBattle',befall:'befall',wanted:'wanted','weekend-pursuit':'weekendPursuit',escort:'escort','arena-ranked':'arena','arena-casual':'arena','arena-first-win':'arena','double-arena':'arena'};
-function normalizeItems(items){
- if(!Array.isArray(items) || items.length>catalog.tasks.length)throw Error('无效的任务队列');
- const seen=new Set();
- return items.map(item=>{
-  if(item?.type==='arena')item={...item,type:item.options?.mode==='ranked'?'arena-ranked':'arena-casual',options:{}};
-  if(!item || !KEYS[item.type] || seen.has(item.type) || typeof item.enabled!=='boolean')throw Error('队列任务无效或重复');
-  seen.add(item.type);return {type:item.type,enabled:item.enabled,options:catalog.normalize(item.type,item.options)};
- });
-}
+const {KEYS}=require('../shared/core/features');
+const {normalizeItems}=require('../shared/core/config');
 class DailyQueue {
  constructor(services,clock={now:Date.now,setTimeout,clearTimeout}){
   this.services=services;this.clock=clock;this.items=[];this.activity=[];this.results={};this.active=false;

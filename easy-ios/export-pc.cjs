@@ -1,0 +1,24 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { Vault, protectWindows } = require('../src/main/vault');
+const { DailyPlans } = require('../src/main/daily-plans');
+const { defaults } = require('../src/main/settings');
+const root = path.resolve(process.argv[2] || 'D:/EasyLauncher');
+const data = name => path.join(root, 'data', name);
+const bundle = path.join(__dirname, 'build', 'transfer-core.cjs');
+fs.mkdirSync(path.dirname(bundle), {recursive:true});
+execFileSync(process.execPath, [path.join(__dirname, 'build-core.cjs'), bundle]);
+require(bundle);
+const vault = new Vault(data('accounts.enc'), (input, decrypt) =>
+  protectWindows(input, decrypt, path.join(root, 'resources/native/easy-dpapi.exe')));
+const { accounts, groups } = vault.read();
+const settings = {...defaults, ...JSON.parse(fs.readFileSync(data('settings.json'), 'utf8'))};
+const daily = {format:2, plans:new DailyPlans(data('daily-plans.json')).plans};
+const {file, summary} = EasyMobileCore.prepareTransfer({format:'easy-ios-1', accounts, groups, daily, settings});
+const output = path.join(root, 'Easy-iOS-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json');
+const content = JSON.stringify(file, null, 2);
+if (Buffer.byteLength(content) > 2097152) throw Error('配置超过 2 MB');
+fs.writeFileSync(output, content, {flag:'wx'});
+console.log(summary, output);

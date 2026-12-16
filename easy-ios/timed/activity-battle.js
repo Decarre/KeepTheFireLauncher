@@ -1,0 +1,71 @@
+async function autoBattle({kind,read,frame,check,click,notify,sleep,now}){
+ if(!['beast','fox'].includes(kind))throw Error('活动无效');
+ const initial=await read();
+ const beast=kind==='beast';
+ const matches=(s,battle)=>s.contextId===initial.contextId&&s.scene===initial.scene&&
+  s.battling===battle&&s.fighting===battle;
+ let type;
+ async function observe(){
+  check();
+  const s=await read();
+  if(s.contextId!==initial.contextId||s.scene!==initial.scene)throw Error('活动地图已变化，已停止');
+  if(s.fighting&&type!==undefined&&type!==s.type)throw Error('战斗类型已变化，已停止');
+  const view=await frame();
+  check();
+  const battle=view==='fight'||view==='confirm';
+  if(!matches(s,battle))return 'unknown';
+  if(battle){
+   if(!Number.isInteger(s.type)||s.type<=0) return 'unknown';
+   type=s.type;
+  }
+  return view;
+ }
+ async function waitFor(expected,ms,hold=180){
+  const end=now()+ms;
+  let previous,since,started=false;
+  while(now()<end){
+   const view=await observe();
+   if(expected.includes('fight')){
+    if(view==='fight')started=true;
+    else if(started)throw Error('战斗中断或画面变化，已停止');
+   }
+   if(view!==previous){previous=view;since=now();}
+   if(expected.includes(view)&&now()-since>=hold)return view;
+   await sleep(220);
+  }
+  const stage={fight:'开战',confirm:'撤退提示',reward:'通灵兽奖励'};
+  throw Error('无法确认'+(stage[expected[0]]||'剩余攻击次数')+'，已停止，请核对游戏画面');
+ }
+ async function press(view,button){
+  if(await observe()!==view)throw Error('画面已变化，未点击');
+  const current=await read();
+  check();
+  const battle=view==='fight'||view==='confirm';
+  if(!matches(current,battle)||(battle&&type!==current.type))throw Error('战斗状态变化，未点击');
+  await click(button,view,type);
+ }
+ let left=1;
+ if(beast){
+  const map=await waitFor(['map0','map1','map2'],5000);
+  left=Number(map.slice(-1));
+  if(!left)return '通灵兽剩余攻击次数为 0，未开战';
+ }
+ while(left>0){
+  if(beast){
+   notify('通灵兽剩余 '+left+' 次，准备点击头像');
+   await press('map'+left,'enter');
+  }else notify('等待九尾原生自动战斗，请保持当前活动在前台');
+  await waitFor(['fight'],45000,3000);
+  notify('已检测到持续战斗 3 秒，正在核对撤退提示');
+  await press('fight','fight');
+  await waitFor(['confirm'],5500);
+  await press('confirm','confirm');
+  if(!beast)return '已点击撤退确认，请在游戏内核对九尾奖励';
+  await waitFor(['reward'],16000);
+  await press('reward','reward');
+  left--;
+  await waitFor(['map'+left],9000);
+ }
+ return '已确认通灵兽奖励，剩余攻击次数为 0';
+}
+module.exports={autoBattle};

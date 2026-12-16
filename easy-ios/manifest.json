@@ -1,0 +1,1014 @@
+{
+  "version": "1.7.0",
+  "profileVersion": 1,
+  "sha256": "b2c24199b081cd8f45aa684d4cd58a4ad8f21424d7568bc81cc20660f4288287",
+  "rules": {
+    "daily-tasks": "7177f4f85debc5214b38a25b13d9927e374042edeff16ad093143d100aacfb5d",
+    "core/features": "98130731b45f9bd2420fa3ba1f3b6b4ae2729d4fc633035a1afb55dcc16ecbb2",
+    "core/config": "63e75ccd63b31285cb0439a3dcf972486bbafa4166454afb81d18a9d11d173a4",
+    "core/calendar": "681d7a04973a39c52edb495dfcfc621cd223b2c14665a7354fe255d912ad06e9",
+    "core/index": "2512a4879961d664f612758c406081be30fec889c968a5a40a572cee22a5bd74"
+  },
+  "features": [
+    {
+      "id": "daily.double-arena",
+      "label": "羁绊对决",
+      "capability": "game.arena",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "arena",
+      "defaults": {
+        "teamMode": "auto",
+        "formation": 0,
+        "rewardGoal": "wins"
+      },
+      "fields": [
+        {
+          "key": "teamMode",
+          "label": "组队方式",
+          "choices": [
+            {
+              "value": "auto",
+              "label": "自动匹配（无需组队）"
+            },
+            {
+              "value": "premade",
+              "label": "提前组好两人队伍"
+            }
+          ]
+        },
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        },
+        {
+          "key": "rewardGoal",
+          "label": "结束条件",
+          "choices": [
+            {
+              "value": "wins",
+              "label": "胜利宝箱"
+            },
+            {
+              "value": "wins-and-kills",
+              "label": "胜利宝箱和击杀宝箱"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.arena-ranked",
+      "label": "竞技场（段位）",
+      "capability": "game.arena",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "arena",
+      "defaults": {
+        "attemptMode": "default",
+        "attemptCount": 5
+      },
+      "fields": [
+        {
+          "key": "attemptMode",
+          "label": "结束条件",
+          "choices": [
+            {
+              "value": "default",
+              "label": "战令用完"
+            },
+            {
+              "value": "custom",
+              "label": "打指定场数"
+            }
+          ]
+        },
+        {
+          "key": "attemptCount",
+          "label": "计划场数",
+          "integer": true,
+          "when": {
+            "key": "attemptMode",
+            "value": "custom"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily.arena-casual",
+      "label": "竞技场（休闲）",
+      "capability": "game.arena",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "arena",
+      "defaults": {
+        "attemptMode": "default",
+        "attemptCount": 5,
+        "allowHalfRewards": false
+      },
+      "fields": [
+        {
+          "key": "attemptMode",
+          "label": "结束条件",
+          "choices": [
+            {
+              "value": "default",
+              "label": "完成日常任务"
+            },
+            {
+              "value": "custom",
+              "label": "打指定场数"
+            }
+          ]
+        },
+        {
+          "key": "attemptCount",
+          "label": "计划场数",
+          "integer": true,
+          "when": {
+            "key": "attemptMode",
+            "value": "custom"
+          }
+        },
+        {
+          "key": "allowHalfRewards",
+          "label": "降低难度",
+          "when": {
+            "key": "attemptMode",
+            "value": "default"
+          },
+          "choices": [
+            {
+              "value": false,
+              "label": "仅无损降低"
+            },
+            {
+              "value": true,
+              "label": "允许奖励减半，做完全部任务"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.arena-first-win",
+      "label": "竞技场（忍者首胜）",
+      "capability": "game.arena",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "arena",
+      "defaults": {
+        "lineupMode": "random"
+      },
+      "fields": [
+        {
+          "key": "lineupMode",
+          "label": "阵容模式",
+          "choices": [
+            {
+              "value": "random",
+              "label": "三名首胜忍者"
+            },
+            {
+              "value": "leader",
+              "label": "一名带队忍者 + 两名首胜忍者"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.escort",
+      "label": "押镖",
+      "capability": "game.escort",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "escort",
+      "defaults": {
+        "formation": 0,
+        "afterFree": "stop"
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        },
+        {
+          "key": "afterFree",
+          "label": "免费 SS 用完后",
+          "choices": [
+            {
+              "value": "stop",
+              "label": "结束"
+            },
+            {
+              "value": "coins",
+              "label": "继续押铜币镖"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.weekend-pursuit",
+      "label": "周末追击任务",
+      "capability": "game.weekendPursuit",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "weekendPursuit",
+      "defaults": {
+        "formation": 0
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.wanted",
+      "label": "通缉任务",
+      "capability": "game.wanted",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "wanted",
+      "defaults": {
+        "formation": 0,
+        "soloTeam": false
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        },
+        {
+          "key": "soloTeam",
+          "label": "组队模式",
+          "choices": [
+            {
+              "value": false,
+              "label": "单人不组队"
+            },
+            {
+              "value": true,
+              "label": "单人组队（压级用）"
+            },
+            {
+              "value": "group",
+              "label": "多人组队"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.befall",
+      "label": "强者降临",
+      "capability": "game.befall",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "befall",
+      "defaults": {
+        "formation": 0
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.ranked-battle",
+      "label": "排位战",
+      "capability": "game.rankedBattle",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "rankedBattle",
+      "defaults": {
+        "attemptMode": "all",
+        "attemptCount": 1,
+        "opponent": "lowest"
+      },
+      "fields": [
+        {
+          "key": "attemptMode",
+          "label": "挑战次数",
+          "choices": [
+            {
+              "value": "all",
+              "label": "用完剩余次数"
+            },
+            {
+              "value": "custom",
+              "label": "自定义次数"
+            }
+          ]
+        },
+        {
+          "key": "attemptCount",
+          "label": "计划场数",
+          "integer": true,
+          "when": {
+            "key": "attemptMode",
+            "value": "custom"
+          }
+        },
+        {
+          "key": "opponent",
+          "label": "对手选择",
+          "choices": [
+            {
+              "value": "lowest",
+              "label": "战力最低"
+            },
+            {
+              "value": "random",
+              "label": "随机挑战"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.survival",
+      "label": "生存演习",
+      "capability": "game.survival",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "survival",
+      "defaults": {
+        "difficulty": 2,
+        "order": "high-first",
+        "avoid": []
+      },
+      "fields": [
+        {
+          "key": "difficulty",
+          "label": "演习难度",
+          "choices": [
+            {
+              "value": 1,
+              "label": "普通"
+            },
+            {
+              "value": 2,
+              "label": "精英"
+            },
+            {
+              "value": 3,
+              "label": "极限"
+            }
+          ]
+        },
+        {
+          "key": "order",
+          "label": "挑战顺序",
+          "choices": [
+            {
+              "value": "high-first",
+              "label": "从高到低（SS → C）"
+            },
+            {
+              "value": "low-first",
+              "label": "从低到高（C → SS）"
+            }
+          ]
+        },
+        {
+          "key": "avoid",
+          "label": "尽量避开以下忍者",
+          "multiple": true,
+          "choices": [
+            {
+              "value": "半藏[漂泊武士]",
+              "label": "半藏[漂泊武士]"
+            },
+            {
+              "value": "佩恩[漂泊武士]",
+              "label": "佩恩[漂泊武士]"
+            },
+            {
+              "value": "纲手[百豪之术]",
+              "label": "纲手[百豪之术]"
+            },
+            {
+              "value": "佐助[佐助真传]",
+              "label": "佐助[佐助真传]"
+            },
+            {
+              "value": "鸣人[佐助真传]",
+              "label": "鸣人[佐助真传]"
+            },
+            {
+              "value": "猿飞日斩[漂泊武士]",
+              "label": "猿飞日斩[漂泊武士]"
+            },
+            {
+              "value": "黑绝",
+              "label": "黑绝"
+            },
+            {
+              "value": "宇智波鼬[忍者之路]",
+              "label": "宇智波鼬[忍者之路]"
+            },
+            {
+              "value": "宇智波带土[暴走]",
+              "label": "宇智波带土[暴走]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.ninja-quiz",
+      "label": "忍者测验",
+      "capability": "game.ninjaQuiz",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "ninjaQuiz",
+      "defaults": {},
+      "fields": []
+    },
+    {
+      "id": "daily.sealed-ninja",
+      "label": "封印忍者",
+      "capability": "game.sealedNinja",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "sealedNinja",
+      "defaults": {
+        "formation": 0
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.team-dungeon",
+      "label": "组队副本",
+      "capability": "game.teamDungeon",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "teamDungeon",
+      "defaults": {
+        "formation": 0,
+        "dungeon": "桥上的决战",
+        "difficulty": 1
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        },
+        {
+          "key": "dungeon",
+          "label": "副本",
+          "choices": [
+            {
+              "value": "桥上的决战",
+              "label": "桥上的决战"
+            },
+            {
+              "value": "追击我爱罗",
+              "label": "追击我爱罗"
+            },
+            {
+              "value": "音之五人众",
+              "label": "音之五人众"
+            },
+            {
+              "value": "上忍试炼",
+              "label": "上忍试炼"
+            },
+            {
+              "value": "晓组织降临",
+              "label": "晓组织降临"
+            },
+            {
+              "value": "蛇之诞生",
+              "label": "蛇之诞生"
+            },
+            {
+              "value": "痛苦轮回",
+              "label": "痛苦轮回"
+            },
+            {
+              "value": "兄弟诀别",
+              "label": "兄弟诀别"
+            },
+            {
+              "value": "五影会谈",
+              "label": "五影会谈"
+            }
+          ]
+        },
+        {
+          "key": "difficulty",
+          "label": "难度",
+          "choices": [
+            {
+              "value": 1,
+              "label": "简单"
+            },
+            {
+              "value": 2,
+              "label": "普通"
+            },
+            {
+              "value": 3,
+              "label": "困难"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily.abundance",
+      "label": "丰饶之间刷铜币",
+      "capability": "game.abundance",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "abundance",
+      "defaults": {
+        "formation": 0
+      },
+      "fields": [
+        {
+          "key": "formation",
+          "label": "出战编队",
+          "choices": [
+            {
+              "value": 0,
+              "label": "当前编队"
+            },
+            {
+              "value": 1,
+              "label": "编队 1"
+            },
+            {
+              "value": 2,
+              "label": "编队 2"
+            },
+            {
+              "value": 3,
+              "label": "编队 3"
+            },
+            {
+              "value": 4,
+              "label": "编队 4"
+            },
+            {
+              "value": 5,
+              "label": "编队 5"
+            },
+            {
+              "value": 6,
+              "label": "编队 6"
+            },
+            {
+              "value": 7,
+              "label": "编队 7"
+            },
+            {
+              "value": 8,
+              "label": "编队 8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "timed.battlefield",
+      "label": "仙界战场",
+      "capability": "game.fairy",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "fairy",
+      "setting": "battlefield"
+    },
+    {
+      "id": "timed.arena",
+      "label": "仙界竞技场",
+      "capability": "game.fairy",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "fairy",
+      "setting": "arena"
+    },
+    {
+      "id": "timed.autoWar",
+      "label": "普通忍界大战",
+      "capability": "game.gvg",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "gvg",
+      "setting": "autoWar"
+    },
+    {
+      "id": "timed.autoCross",
+      "label": "跨服忍界大战",
+      "capability": "game.gvg",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "gvg",
+      "setting": "autoCross"
+    },
+    {
+      "id": "timed.beast",
+      "label": "组织通灵兽",
+      "capability": "game.boss",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "boss",
+      "setting": "beastCapture"
+    },
+    {
+      "id": "timed.fox",
+      "label": "九尾入侵",
+      "capability": "game.boss",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified",
+      "service": "boss",
+      "setting": "autoFox"
+    },
+    {
+      "id": "game.trusteeship",
+      "label": "日常结束后托管",
+      "capability": "game.trusteeship",
+      "scope": "profile",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "ninja.pins",
+      "label": "忍者置顶",
+      "capability": "game.pins",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "shop.potions",
+      "label": "自动购买药水",
+      "capability": "game.shop",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "shop.exchange",
+      "label": "商店兑换",
+      "capability": "game.shop",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "quiz.meow",
+      "label": "喵问答",
+      "capability": "game.quiz",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "game.effects",
+      "label": "战斗资源修复",
+      "capability": "game.assets",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "sync.plans",
+      "label": "加密配置同步",
+      "capability": "storage.webdav",
+      "scope": "device",
+      "pc": "implemented",
+      "ios": "unverified"
+    },
+    {
+      "id": "backup.local",
+      "label": "本机加密备份",
+      "capability": "windows.dpapi",
+      "scope": "desktop",
+      "pc": "implemented",
+      "ios": "pc-only"
+    },
+    {
+      "id": "desktop.windows",
+      "label": "多开与后台帧率",
+      "capability": "windows.guest",
+      "scope": "desktop",
+      "pc": "implemented",
+      "ios": "pc-only"
+    },
+    {
+      "id": "desktop.hyol",
+      "label": "签到助手",
+      "capability": "windows.exe",
+      "scope": "desktop",
+      "pc": "implemented",
+      "ios": "pc-only"
+    },
+    {
+      "id": "desktop.record",
+      "label": "操作录制与回放",
+      "capability": "windows.input",
+      "scope": "desktop",
+      "pc": "implemented",
+      "ios": "pc-only"
+    }
+  ]
+}

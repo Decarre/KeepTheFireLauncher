@@ -1,6 +1,7 @@
 'use strict';
 module.exports=function registerTasks({handle,settings,BrowserWindow,games,guests,visibilityControllers,rounds,requireMeowIdle,dialog}){
-    const standalone={'sealed-ninja':'sealedNinja','team-dungeon':'teamDungeon',abundance:'abundance'};
+    const {KEYS}=require('../shared/core/features');
+    const standalone=Object.fromEntries(['sealed-ninja','team-dungeon','abundance'].map(id=>[id,KEYS[id]]));
     function resolveGuest(event,id){
       const win=BrowserWindow.fromWebContents(event.sender);
       if(!games.has(win))throw Error('请在游戏窗口操作');

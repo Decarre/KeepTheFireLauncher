@@ -158,6 +158,7 @@ function mountTimedActivities(root,invoke,id,overview,close){
    const payload=save?{value,token:data.token}:null;
    const next=await invoke('timed-activities',id,payload);
    if(closed||inFlight!==request)return;
+   if(next.switches?.some(key=>!form.elements[key]))throw Error('限时任务配置与界面版本不匹配');
    if(!save&&data&&data.token!==next.token){status.textContent='角色或配置已变化，请重新打开活动页';clearInterval(interval);overview.textContent='限时设置已变化，请重新打开';data=null;return;}
    form.querySelector('[data-capture]').textContent=next.captureStatus||'';
    form.querySelector('[data-fox]').textContent=next.foxStatus||'周四 20:10–21:00，角色在前台且空闲时自动进场。';

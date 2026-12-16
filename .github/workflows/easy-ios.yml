@@ -1,0 +1,124 @@
+name: Build EasyLauncher iOS port
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check original Easy rules via iOS adapter
+        run: node --test easy-ios/tests/*.test.cjs tests/accounts-zones.test.js tests/daily-plans.test.js tests/daily-queue.test.js
+      - name: Build independent iOS targets
+        run: |
+          bash easy-ios/build.sh device
+          xcrun vtool -show-build easy-ios/build/device/EasyMobile.app/EasyMobile | grep 'platform IOS'
+          bash easy-ios/build.sh simulator
+      - name: Exercise Easy in the iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          groups = json.load(sys.stdin)["devices"]
+          print(next(device["udid"] for runtime, devices in groups.items() if ".iOS-" in runtime
+                     for device in devices if device["isAvailable"] and device["name"].startswith("iPhone")))
+          ')"
+          trap 'xcrun simctl shutdown "$device" || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" easy-ios/build/simulator/EasyMobile.app
+          xcrun simctl launch "$device" local.keepthefire.easyios.dev --easy-smoke
+          for retry in {1..12}; do
+            run_log="$(xcrun simctl spawn "$device" log show --last 1m --predicate 'subsystem == "local.keepthefire.easyios.dev"' 2>/dev/null)"
+            if [[ "$run_log" == *"EasyLauncher account and daily plan smoke passed"* ]]; then
+              printf '%s\n' "$run_log"
+              xcrun simctl io "$device" screenshot easy-ios/build/simulator/launcher.png
+              exit 0
+            fi
+            if [[ "$run_log" == *"EasyLauncher smoke failed:"* ]]; then
+              printf '%s\n' "$run_log"
+              exit 1
+            fi
+            sleep 2
+          done
+          printf '%s\n' "$run_log"
+          exit 1
+      - name: Save simulator verification screenshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: EasyLauncher-iOS-simulator
+          path: easy-ios/build/simulator/launcher.png
+          if-no-files-found: error
+          retention-days: 7
+
+
+  runtime:
+    if: vars.AIR_SDK_LICENSE_ACCEPTED == 'true'
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: joshtynjala/setup-adobe-air-action@05ea6f91dae02a43f66f17a862ac95b34f4fc9dc # v2.4.0
+        with:
+          air-version: '51.5.1.1'
+          accept-license: ${{ vars.AIR_SDK_LICENSE_ACCEPTED }}
+      - name: Test ActionScript loading with a synthetic child SWF
+        run: AIR_SDK="$AIR_HOME" bash easy-ios/runtime/check.sh
+
+  integrated:
+    if: vars.AIR_SDK_LICENSE_ACCEPTED == 'true'
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: joshtynjala/setup-adobe-air-action@05ea6f91dae02a43f66f17a862ac95b34f4fc9dc # v2.4.0
+        with:
+          air-version: '51.5.1.1'
+          accept-license: ${{ vars.AIR_SDK_LICENSE_ACCEPTED }}
+      - name: Verify the combined Easy app, WebKit and AIR game entry
+        run: AIR_SDK="$AIR_HOME" bash easy-ios/game/check.sh iPhone iPad
+      - name: Save simulator workspace previews
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: EasyLauncher-iOS-workspace-previews
+          path: easy-ios/build/game/workspace-*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Build the unsigned ARM64 iPad and iPhone test package
+        run: AIR_SDK="$AIR_HOME" bash easy-ios/game/build.sh device
+      - name: Save test IPA for signing on Windows
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: EasyLauncher-iOS-device
+          path: easy-ios/build/game/EasyIOSGame-0.3.16-Unsigned.ipa
+          retention-days: 7
+          if-no-files-found: error
+      - name: Save a screenshot if the integrated app did not report completion
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: EasyLauncher-integrated-failure
+          path: |
+            easy-ios/build/game/smoke.png
+            easy-ios/build/game/fixture.bin
+          if-no-files-found: ignore

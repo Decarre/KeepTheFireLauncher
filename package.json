@@ -1,9 +1,10 @@
 {
   "name": "easylauncher",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "EasyLauncher desktop game launcher",
   "main": "main.js",
   "scripts": {
+    "core:export": "node scripts/export-core.js",
     "build:native": "node scripts/build-native.js",
     "test:native-speed": "node scripts/test-native-speed.js",
     "start": "node scripts/start.js",
@@ -62,8 +63,8 @@
     "electron-builder": "22.14.13"
   },
   "build": {
-    "appId": "com.keepthefirelauncher.desktop",
-    "productName": "KeepTheFireLauncher",
+    "appId": "com.keepthefirelauncher.desktop.trial170",
+    "productName": "KeepTheFireLauncher-1.7.0-Test",
     "directories": {
       "output": "dist"
     },

@@ -3,7 +3,7 @@ const fs=require('fs');
 const {createHash,randomBytes}=require('crypto');
 const {atomicWrite}=require('./settings');
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-const day=now=>Math.floor((now+28800000)/86400000);
+const {day}=require('../shared/core/calendar');
 class TaskLedger {
  constructor(file){
   this.file=file;
