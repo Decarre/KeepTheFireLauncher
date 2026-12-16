@@ -1,4 +1,5 @@
 'use strict';
+const slots=require('./resource-slots');
 const { isEntryResource, patchEntry, MAX_MOVIE } = require('./visibility-swf');
 const { isHuntLifeResource, patchHuntLife } = require('./huntlife-swf');
 const { isDamoResource, patchDamo, patchActivityWithJigsaw, patchMissionCards } = require('./damo-swf');
@@ -87,6 +88,7 @@ class VisibilityResource {
     ] } = {}) {
     this.contents = contents; this.log = log; this.target = target; this.patch = patch; this.pending = new Set();
     this.api = contents.debugger; this.stopped = false;
+    this.health=new Map();
     this.enabled = enabled;
     this.message = (_event, method, params) => { if (method === 'Fetch.requestPaused') this.respond(params); };
     this.api.on('message', this.message);
@@ -109,6 +111,7 @@ class VisibilityResource {
     this.stopped = true;
     // WebContents.debugger is a native getter and throws after WebContents destruction.
     this.api.removeListener('message', this.message);
+    slots.large.cancel(this);slots.movies.cancel(this);
     this.pending.clear();
   }
   async respond(request) {
@@ -116,7 +119,7 @@ class VisibilityResource {
     const api = this.api, id = request.requestId;
     if (this.pending.has(id)) return;
     this.pending.add(id);
-    let fulfilled = false;
+    let fulfilled = false,release;
     let feature = '玩家显示', setting = null;
     const madara = isMadaraEffectResource(request.request.url);
     const sizeLimit = madara ? MADARA_EFFECT_MAX : MAX_MOVIE;
@@ -160,13 +163,22 @@ class VisibilityResource {
       if (!this.target(request.request.url) || request.responseStatusCode !== 200 || request.responseErrorReason) return;
       const declared = (request.responseHeaders || []).find(h => h.name.toLowerCase() === 'content-length');
       if (declared && Number(declared.value) > sizeLimit) return;
+      const pool=madara||Number(declared?.value)>8*1024*1024?slots.large:
+        (activity||isBattleUnitResource(request.request.url)||isPeinEffectResource(request.request.url))?slots.movies:null;
+      if(pool){
+        release=await pool.acquire(this);
+        if(this.stopped||this.contents.isDestroyed())return;
+        if(!release){this.health.set(feature,'等待超时');this.log(feature+'：多开资源繁忙，保留原资源');return;}
+      }
       const body = await api.sendCommand('Fetch.getResponseBody', { requestId: id });
       if (this.stopped || this.contents.isDestroyed()) return;
       if (body.body.length > sizeLimit * (body.base64Encoded ? 1.34 : 1)) return;
       const bytes = Buffer.from(body.body, body.base64Encoded ? 'base64' : 'utf8');
+      if(bytes.length>sizeLimit)return;
       const patched = await this.patch(bytes, request.request.url, this.enabled);
       if (this.stopped || this.contents.isDestroyed()) return;
       if (!patched) {
+        this.health.set(feature,'未适配，使用原资源');
         const resourcePath = new URL(request.request.url).pathname;
         this.log(feature + '：游戏资源版本未适配，保留原资源 ' + resourcePath);
         return;
@@ -174,9 +186,11 @@ class VisibilityResource {
       const headers = (request.responseHeaders || []).filter(h => !['content-length', 'content-encoding', 'transfer-encoding', 'etag', 'content-md5'].includes(h.name.toLowerCase()));
       headers.push({ name: 'Content-Length', value: String(patched.length) }, { name: 'Cache-Control', value: 'no-store' });
       await api.sendCommand('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: headers, body: patched.toString('base64') });
+      this.health.set(feature,'已加载');
       fulfilled = true; if (!this.stopped) this.log(feature + '：Flash 资源已加载');
-    } catch (_) { if (!this.stopped) this.log(feature + '：资源适配失败，保留原游戏资源'); }
+    } catch (_) { this.health.set(feature,'加载失败');if (!this.stopped) this.log(feature + '：资源适配失败，保留原游戏资源'); }
     finally {
+      release?.();
       if (!fulfilled && !this.stopped && !this.contents.isDestroyed()) { try { await api.sendCommand('Fetch.continueRequest', { requestId: id }); } catch (_) {} }
       this.pending.delete(id);
     }

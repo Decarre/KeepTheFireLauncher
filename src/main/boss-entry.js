@@ -1,9 +1,9 @@
 'use strict';
 
-function callMovie(kind,action){
+function callMovie(kind,action,scene,view,type){
  const movies=Array.from(document.querySelectorAll('object,embed')).filter(m=>typeof m.easyBossActivity==='function');
  if(movies.length!==1)return 'missing';
- return movies[0].easyBossActivity(kind,action);
+ return movies[0].easyBossActivity(kind,action,scene,view,type);
 }
 
 function adapter(controller,kind,check){
@@ -14,10 +14,10 @@ function adapter(controller,kind,check){
   check();
   if(controller.readyContexts.size!==1||!controller.readyContexts.has(contextId))throw Error('游戏页面已变化');
  }
- return async action=>{
+ return async (action,scene=0,view="",type=0)=>{
   verify();
   const response=await controller.api.sendCommand('Runtime.evaluate',{contextId,returnByValue:true,
-   expression:'('+callMovie.toString()+')('+JSON.stringify(kind)+','+JSON.stringify(action)+')'});
+   expression:'('+callMovie.toString()+')('+[kind,action,scene,view,type].map(v=>JSON.stringify(v)).join(',')+')'});
   verify();
   return response.result?.value || 'unknown';
  };
@@ -47,9 +47,14 @@ async function enterBoss({kind,call,now,sleep,notify,reserve}){
    return {message:'九尾尚未开放，已跳过'};
   }
   if(!sent && state==='open'){
-   reserve?.();
+   const undo=reserve?.();
    notify('活动已开放，正在进场');
    const result=await call('enter');
+   // These replies precede the Flash command. An unknown reply must stay reserved.
+   if(['busy','closed','moving','changed'].includes(result)&&typeof undo==='function'){
+    undo();
+    return {message:'进场前角色或活动状态变化，未发送进场请求'};
+   }
    if(result!=='sent')return {message:'活动状态变化，未确认进场，已停止'};
    sent=true;
   }

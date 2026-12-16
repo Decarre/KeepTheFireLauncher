@@ -6,6 +6,7 @@ function flashCall(action,token){
  return {status:'unsupported'};
 }
 class NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(api,contexts,log,clock={now:Date.now,setTimeout,clearTimeout}){Object.assign(this,{api,contexts,log,clock});this.active=false;this.epoch=0;this.completed=0;this.summary='未启动';}
  state(){return {active:this.active,stopping:!!this.stopCount,completed:this.completed,summary:this.summary};}
  async call(action){
@@ -29,7 +30,7 @@ class NinjaQuiz {
   if(!this.active)return;const epoch=this.epoch;
   try{
    const r=await this.call('state');if(!this.active || epoch!==this.epoch)return;
-   if(r.status==='done'){this.completed=r.completed;return this.stop('忍者测验已完成');}
+   if(r.status==='done'){this.completed=r.completed;return this.complete('success','忍者测验已完成');}
    if(r.status!=='ok')return this.stop(r.message || '测验状态不可用，已停止');
    this.completed=r.completed || 0;
    const progress=r.phase+':'+this.completed;if(progress!==this.progress){this.progress=progress;this.deadline=this.clock.now()+60000;}

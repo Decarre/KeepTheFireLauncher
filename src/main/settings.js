@@ -4,7 +4,7 @@ const THEMES = require('./themes');
 const shortcutKeys = require('../renderer/shortcut-keys');
 const { widths: renderWidths } = require('../renderer/viewport-layout');
 const { validRate } = require('./speed');
-const defaults = Object.freeze({ theme: 'light', followSystem: true, flashChoice: 'bundled', flashRenderMode: 'auto', flashQuality: 'low', renderWidth:'auto',
+const defaults = Object.freeze({ performanceMode:'performance', theme: 'light', followSystem: true, flashChoice: 'bundled', flashRenderMode: 'auto', flashQuality: 'low', renderWidth:'auto',
   gameRenderDensity: 'auto', gameFrameRate: 0, isolateMapPlayers: true, mapPlayersHidden: false, speedMode: 'tab', speedToggleRate: 10, shortcuts: shortcutKeys.defaults, autoEightGates: true, autoDamo: false,
   autoNinjaJigsaw: false, weaponTrainingAssist: true, autoMerchantPotions: false, autoOnlineGifts: false, dailyTasks: true, meowQuizAssist: true, mailAssist: true, battleReplayCapture: true, fragmentDetails: true, fashionFilters: true, assistLevels: true, autoFairyActivity: false, recordPotionGains: false, operationRecording: true, easyPlusPlusMode: false, skipUsageNotice: false,
   skillTooltipScroll: true, combatChangeDetails: true, battleStatusDisplay: true, shopAutoPurchase: true, missionCardsAssist: true, autoFestivalGifts: true, tabDisplayMode: 'taskbar', h264Cache: true, autoVideoCache: false, videoLimitMB: 3072, animationCache: false, animationAssist: false, animationShared: true, animationPreload: true, animationLimitMB: 1024,
@@ -41,7 +41,7 @@ function normalize(key, value) {
     if (typeof value !== 'boolean') throw new Error('设置值必须是布尔值');
     return value;
   }
-  const choices = { animationRetries:[0,1,2,3], animationHealthMS:[1000,2000], animationMemoryMB:[8,16,24,32,48,64], animationScanMS:[2000,4500,10000,30000],
+  const choices = { performanceMode:['performance','balanced','idle'], animationRetries:[0,1,2,3], animationHealthMS:[1000,2000], animationMemoryMB:[8,16,24,32,48,64], animationScanMS:[2000,4500,10000,30000],
     animationIntervalMS:[0,150,500,1000], animationPriority:['role','effect','small'], speedMode: ['global', 'tab'], theme: Object.keys(THEMES), flashChoice: ['system', 'bundled'],
     flashRenderMode: ['direct', 'gpu', 'auto'], flashQuality: ['low', 'medium', 'high'], gameFrameRate: [0, 60],
     gameEntry: ['official', 'qqgame'], tabDisplayMode: ['taskbar', 'sidebar'] };

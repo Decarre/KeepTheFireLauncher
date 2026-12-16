@@ -19,6 +19,7 @@ receive.add('activity-round-status');
 receive.add('gvg-status');
 invoke.add('daily-queue');
 invoke.add('meow-quiz');
+invoke.add('profile-sync');invoke.add('runtime-health');
 invoke.add('shop-purchase');
 invoke.add('map-players');
 invoke.add('import-ultimate-videos');

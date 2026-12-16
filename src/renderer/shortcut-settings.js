@@ -11,7 +11,7 @@
         const label = document.createElement('label'); label.className = 'shortcut-row';
         const title = document.createElement('span'); title.textContent = d.label;
         const control = document.createElement('span'); control.className = 'shortcut-control';
-        const input = document.createElement('input'); input.type = 'text'; input.readOnly = true; input.value = current[d.id] === 'Space' ? '空格' : current[d.id]; input.placeholder = '未设置'; input.dataset.shortcutId = d.id;
+        const input = document.createElement('input'); input.type = 'text'; input.id='shortcut-'+d.id; label.htmlFor=input.id; input.readOnly = true; input.value = current[d.id] === 'Space' ? '空格' : current[d.id]; input.placeholder = '未设置'; input.dataset.shortcutId = d.id;
         input.setAttribute('aria-label', d.label); input.title = '点击后按下新的组合键';
         input.onkeydown = event => {
           event.preventDefault(); event.stopPropagation(); if (busy || event.repeat) return;

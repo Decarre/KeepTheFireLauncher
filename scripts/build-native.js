@@ -3,7 +3,6 @@ const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 const root = path.resolve(__dirname, '..');
 const compiler = process.env.EASYLAUNCHER_CC || 'D:/Dev/mingw64/bin/gcc.exe';
-if (!fs.existsSync(compiler)) throw new Error('Set EASYLAUNCHER_CC to a MinGW-w64 x64 gcc executable.');
 const outputArg = process.argv.indexOf('--output');
 if (outputArg >= 0 && !process.argv[outputArg + 1]) throw new Error('--output requires a directory');
 const output = outputArg >= 0 ? path.resolve(process.argv[outputArg + 1]) : path.join(root, 'resources/native');
@@ -11,6 +10,13 @@ fs.mkdirSync(output, { recursive: true });
 const temp = path.join(root, '.cache/native-temp'); fs.mkdirSync(temp, { recursive: true });
 const common = ['-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-static-libgcc', '-s', '-DUNICODE', '-D_UNICODE'];
 const build = args => execFileSync(compiler, [...common, ...args], { cwd: root, stdio: 'inherit', windowsHide: true, env: { ...process.env, TEMP: temp, TMP: temp } });
+const framework = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319');
+execFileSync(path.join(framework, 'csc.exe'), ['/nologo','/codepage:65001','/platform:x64',
+  ...['UIAutomationClient','UIAutomationTypes','WindowsBase'].map(name => '/r:' + path.join(framework,'WPF',name+'.dll')),
+  '/r:System.Web.Extensions.dll','/out:' + path.join(output,'hyol-addon.exe'),path.join(root,'native','hyol-addon.cs')
+], {cwd:root,stdio:'inherit',windowsHide:true});
+if (process.argv.includes('--hyol-only')) process.exit(0);
+if (!fs.existsSync(compiler)) throw new Error('Set EASYLAUNCHER_CC to a MinGW-w64 x64 gcc executable.');
 const mh = 'native/vendor/minhook';
 // The system MSVCRT is available on Windows 7 without the Universal CRT update.
 const clockRuntime = '-mcrtdll=msvcrt-os';

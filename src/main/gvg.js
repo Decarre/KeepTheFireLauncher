@@ -10,10 +10,17 @@ function callGvg(action,id,mode) {
   return movies.length===1 ? movies[0].easyGvg(action,id,mode) : 'unavailable';
 }
 
+// Beijing Wednesday/Saturday at 19:30. 23:00 is the launcher's polling cap.
 function windowAt(now) {
-  const day = Math.floor((now+28800000)/86400000);
-  const start = day*86400000+11*3600000;
-  return {day,active:now>=start && now<start+14400000};
+  const today = Math.floor((now+28800000)/86400000);
+  for(let day=today;day<=today+7;day++){
+    const weekday=new Date(day*86400000).getUTCDay();
+    if(weekday!==3&&weekday!==6)continue;
+    const start=day*86400000+690*60000;
+    const end=day*86400000+15*3600000;
+    if(now<end)return {day,start,end,active:now>=start};
+  }
+  throw Error('未找到忍战开放时间');
 }
 
 class Gvg {
@@ -32,7 +39,9 @@ class Gvg {
     this.clock.clearTimeout(this.timer);
   }
   schedule(ms) {
-    if(!this.stopped)this.timer=this.clock.setTimeout(()=>this.tick(),ms);
+    if(this.stopped)return;
+    if(this.timer!=null)this.clock.clearTimeout(this.timer);
+    this.timer=this.clock.setTimeout(()=>{this.timer=null;return this.tick();},ms);
   }
   finish(entry,reason) {
     this.attempt=null;
@@ -46,20 +55,30 @@ class Gvg {
       this.controller.log?.(entry.message);
       this.notify?.({message:entry.message});
     }
+    if(reason==='inside')this.controller.log?.('限时任务：'+entry.message);
+    this.report?.(entry.message,reason==='inside');
     this.message=entry.message;
   }
   async tick() {
+    if (this.inFlight) return;
+    this.inFlight = true;
+    try { await this.step(); } finally { this.inFlight = false; }
+  }
+  async step() {
     const c=this.controller, w=windowAt(this.clock.now());
     if(this.stopped)return;
     if(!w.active || !c.hasAuthenticatedPlayer() || c.readyContexts.size!==1) {
       this.request=null;
-      this.message=w.active?'等待角色就绪':'等待北京时间 19:00';
-      this.schedule(w.active?10000:30000);
+      if(!w.active)this.attempt=null;
+      this.message=w.active?'等待角色就绪':'等待周三、周六 19:30';
+      if(w.active)this.report?.(this.message,false);
+      this.schedule(w.active?10000:Math.max(1,w.start-this.clock.now()));
       return;
     }
     if(this.bossBusy?.()){
       this.request=null;
       this.message='等待角色空闲，暂停忍战';
+      this.report?.(this.message,false);
       this.schedule(5000);
       return;
     }
@@ -107,10 +126,10 @@ class Gvg {
         delay=Math.max(0,RETRY_MS-elapsed);
         return;
       }
-      const {id}=this.request;
+      const {id,at}=this.request;
       const result=await call(poll?'poll':'query',this.mode,id);
       if(!valid()){this.request=null;return;}
-      if(result==='pending' && this.clock.now()-now<9000) {
+      if(result==='pending' && this.clock.now()-at<9000) {
         this.message='正在查询忍战资格';
         delay=1000;
         return;
@@ -122,10 +141,11 @@ class Gvg {
         if(late?.kind===kind && late.contextId===contextId && !late.message &&
            this.history.get(kind+':'+late.round)===late)return this.finish(late,'inside');
         this.message=kind==='cross'?'跨服战场已打开':'普通战场已打开';
+        this.report?.(this.message,true);
         return;
       }
       const ready=/^ready:(\d+):([01])([01])$/.exec(result);
-      if(!ready || !poll) {
+      if(!ready || !poll || this.clock.now()-at>=9000) {
         this.message=result==='busy'?'角色忙碌，暂停进入':result==='loading'?'等待忍战模块加载':'未确认忍战状态，稍后重试';
         return;
       }
@@ -164,7 +184,13 @@ class Gvg {
           return this.finish(entry,'failed');
       }
       this.message='忍战查询失败，稍后重试';
-    } finally { this.schedule(delay); }
+    } finally {
+      if(!this.stopped&&this.message!==this.lastReported){
+        this.lastReported=this.message;
+        this.report?.(this.message,false);
+      }
+      this.schedule(delay);
+    }
   }
 }
 module.exports={Gvg,windowAt};

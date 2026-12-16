@@ -114,8 +114,9 @@ package {
         private static function run(action:String, id:String, mode:String):String {
             try {
                 var now:Number = new Date().time;
-                var hour:int = new Date(now + 28800000).hoursUTC;
-                if (hour < 19 || hour >= 23 || !id || (mode != "war" && mode != "cross" && mode != "both")) return "closed";
+                var bj:Date = new Date(now + 28800000);
+                var minute:int = bj.hoursUTC * 60 + bj.minutesUTC;
+                if ((bj.dayUTC != 3 && bj.dayUTC != 6) || minute < 1170 || minute >= 1380 || !id || (mode != "war" && mode != "cross" && mode != "both")) return "closed";
                 var app:Object = lookup("base.ApplicationData")["singleton"];
                 var p:Object = app.selfInfo;
                 if (action == "result") {

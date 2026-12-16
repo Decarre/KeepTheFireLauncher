@@ -13,6 +13,7 @@ const ROUTE=Object.freeze([
  {id:2013001,name:'五封结界'},{id:2011001,name:'热沙荒野'},{id:2008001,name:'风之国沙漠'}
 ].map(Object.freeze));
 class SealedNinja {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(api, contexts, log, clock={now:Date.now,setTimeout,clearTimeout}) {Object.assign(this,{api,contexts,log,clock});this.active=false;this.epoch=0;this.summary='未启动';}
  state(){return {active:this.active,stopping:!!this.stopCount,summary:this.summary,completed:this.completed||0,visited:this.visited?.size||0};}
  async call(action,scene=0,npc=0){
@@ -47,7 +48,7 @@ class SealedNinja {
    if(this.clock.now()>this.finishDeadline)return this.stop('回村等待超时，已停止');
    this.schedule();return;
   }
-  if(s.village)return this.stop(this.finishReason+'，已返回木叶村');
+  if(s.village)return this.complete('success',this.finishReason+'，已返回木叶村');
   if(this.clock.now()>this.finishDeadline || (this.homeIssued && s.command==='failed'))return this.stop('回村失败，已停止');
   if(!this.homeIssued){
    const r=await this.call('home');if(!this.active || epoch!==this.epoch)return;

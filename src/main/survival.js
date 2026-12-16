@@ -3,6 +3,7 @@ const {NinjaQuiz}=require('./ninja-quiz');
 const catalog=require('../shared/daily-tasks');
 function flashCall(action,value,token){for(const movie of document.querySelectorAll('object,embed'))if(typeof movie.easySurvival==='function'){try{return JSON.parse(movie.easySurvival(action,value,token));}catch(_){}}return {status:'unsupported'};}
 class Survival extends NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(...args){super(...args);this.label='生存演习';}
  state(){return {...super.state(),options:this.options,score:this.score,maxScore:this.maxScore};}
  async call(action,value=0){
@@ -32,7 +33,7 @@ class Survival extends NinjaQuiz {
    this.completed=s.completed||0;this.score=s.score;this.maxScore=s.maxScore;
    if(s.failed)return this.stop(s.failed);
    if(this.clock.now()>this.deadline)return this.stop('生存演习响应超时，已停止');
-   if(this.phase==='closing'){if(s.closed)return this.stop('生存演习已完成');this.schedule();return;}
+   if(this.phase==='closing'){if(s.closed)return this.complete('success','生存演习已完成');this.schedule();return;}
    if(this.phase==='battle'){
     if(!s.busy && s.completed>this.beforeBattle)return this.perform('refresh',this.difficulty,'round','正在刷新演习积分和次数',epoch);
     if(s.command==='failed')return this.stop('战斗请求失败，已停止');this.schedule();return;
@@ -55,7 +56,7 @@ class Survival extends NinjaQuiz {
      else if(['ok','pending'].includes(r.status)){this.phase='wait';this.nextPhase='unlocking';this.summary='正在使用极限之卷解锁难度';this.deadline=this.clock.now()+60000;this.schedule();return;}
      else return this.stop('极限难度解锁失败，已停止');
     }
-    if(!choice || choice.locked)return this.stop('所选生存演习难度尚未开放，已停止');
+    if(!choice || choice.locked)return this.complete('skipped','所选生存演习难度尚未开放，已停止');
     return this.perform('select',this.difficulty,'round','正在切换演习难度',epoch);
    }
    if(this.phase==='afterClaim'){

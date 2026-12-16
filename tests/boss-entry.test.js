@@ -55,7 +55,7 @@ test('context changes and focus loss invalidate an in-flight result',async()=>{
  }
 });
 test('compiled adapter tracks the checked-in source',()=>{
- const source=require('node:fs').readFileSync(require.resolve('../scripts/activity/EasyBoss.hx'),'utf8').replace(/\r\n/g,'\n');
+ const source=require('node:fs').readFileSync(require.resolve('../scripts/activity/EasyBoss.as'),'utf8').replace(/\r\n/g,'\n');
  const built=require('../src/main/boss-adapter.json');
  assert.equal(require('node:crypto').createHash('sha256').update(source).digest('hex'),built.source);
  assert.equal(Buffer.from(built.abc,'base64').readUInt32LE(),0x002e0010);
@@ -73,5 +73,14 @@ test('reserve once before entry, never when closed or when reservation fails',as
    await assert.rejects(enterBoss({...opts,reserve(){throw Error('已启动');}}),/已启动/);
    assert.deepEqual(actions,['state']);
   }
+ }
+});
+test('only explicit pre-dispatch rejections allow another scheduled check',async()=>{
+ for(const result of ['busy','closed','moving','changed','unknown','missing']){
+  let undone=false;
+  const response=await enterBoss({kind:'beast',now:()=>0,notify(){},sleep:async()=>{},
+   call:async action=>action==='state'?'open':result,reserve:()=>()=>{undone=true;}});
+  assert.ok(response.message);
+  assert.equal(undone,['busy','closed','moving','changed'].includes(result));
  }
 });

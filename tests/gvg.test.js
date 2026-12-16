@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {Gvg,windowAt}=require('../src/main/gvg');
 const {Activities,validate}=require('../src/main/timed-activities');
-const start=Date.parse('2026-12-13T11:00:00Z');
+const start=Date.parse('2026-12-16T11:30:00Z');
 
 function fixture(mode='both',history) {
   const events=[],logs=[],toasts=[];
@@ -29,10 +29,10 @@ function fixture(mode='both',history) {
   }
   return {events,c,g,step,logs,toasts};
 }
-test('Beijing 19–23 only, legacy reminder settings never enable auto-entry',()=>{
+test('Beijing Wed/Sat 19:30 only, legacy reminder settings never enable auto-entry',()=>{
   assert.equal(windowAt(start-1).active,false);
   assert.equal(windowAt(start).active,true);
-  assert.equal(windowAt(start+14400000).active,false);
+  assert.equal(windowAt(start+12600000).active,false);
   const a=new Activities('',()=>false),c={fairyActivity:{stop(){}},updateFairyActivity(){}};
   const old=validate({...a.read('a'),war:'19:30'});
   assert.equal(old.autoWar,false);
@@ -210,4 +210,34 @@ test('saving GVG and capture together preserves reservations and separates callb
   a.release(c);
   assert.equal(notices[1],null);
   assert.equal(gvg.stopped,true);
+});
+
+test('simultaneous GVG ticks cannot send duplicate eligibility requests',async()=>{
+ const {g,c}=fixture();
+ let calls=0;
+ c.api.sendCommand=async()=>{calls++;return {result:{value:'pending'}}};
+ await Promise.all([g.tick(),g.tick()]);
+ assert.equal(calls,1);
+});
+
+test('war calendar covers every Beijing weekday and rolls to the next start after 23:00',()=>{
+ for(let i=0;i<7;i++){
+  const open=Date.parse('2026-12-14T19:30:00+08:00')+i*86400000;
+  const scheduled=i===2||i===5;
+  assert.equal(windowAt(open-1).active,false);
+  assert.equal(windowAt(open).active,scheduled);
+  assert.equal(windowAt(open+12600000-1).active,scheduled);
+  assert.equal(windowAt(open+12600000).active,false);
+  if(scheduled)assert.equal(windowAt(open+12600000).start,open+(i===2?3:4)*86400000);
+ }
+});
+test('off-day does not inspect game, wakes at next opening',async()=>{
+ const {g,c}=fixture();
+ let delay;
+ const now=Date.parse('2026-12-15T19:30:00+08:00');
+ g.clock.now=()=>now;
+ g.clock.setTimeout=(_,ms)=>{delay=ms;};
+ c.api.sendCommand=assert.fail;
+ await g.tick();
+ assert.equal(delay,86400000);
 });

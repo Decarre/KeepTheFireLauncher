@@ -34,14 +34,10 @@ function decide(window, state, now) {
   return 'wait';
 }
 function callFairy(kind, action, token) {
-  for (const movie of document.querySelectorAll('object,embed')) {
-    if (typeof movie.easyFairyActivity !== 'function') continue;
-    try {
-      const result = JSON.parse(movie.easyFairyActivity(kind, action, token));
-      if (result.status !== 'unsupported') return result;
-    } catch (_) {}
-  }
-  return { status: 'unsupported' };
+  const movies = Array.from(document.querySelectorAll('object,embed')).filter(m => typeof m.easyFairyActivity === 'function');
+  if (movies.length !== 1) return { status: 'unsupported' };
+  try { return JSON.parse(movies[0].easyFairyActivity(kind, action, token)); }
+  catch (_) { return { status: 'error' }; }
 }
 class FairyActivity {
   constructor(api, contexts, log, clock = { now: Date.now, setTimeout, clearTimeout }) {
@@ -63,6 +59,11 @@ class FairyActivity {
     this.timer = this.clock.setTimeout(() => { this.timer = null; this.tick(); }, Math.max(0, delay));
   }
   async tick() {
+    if (this.inFlight === this.epoch) return;
+    const epoch = this.inFlight = this.epoch;
+    try { await this.step(); } finally { if (epoch === this.inFlight) this.inFlight = undefined; }
+  }
+  async step() {
     if (!this.active) return;
     const epoch = this.epoch, now = this.clock.now(), window = activityWindow(now);
     if (this.allowed && !this.allowed(window.kind)) {
@@ -74,30 +75,47 @@ class FairyActivity {
       const next = this.completed.has(window.key) ? activityWindow(window.end) : window;
       this.schedule(next.start - now + 1500); return;
     }
+    if(this.blocked?.()){
+      if (!this.request) this.nextAction = 'query';
+      this.report?.('等待当前任务结束');
+      this.schedule(3000);return;
+    }
     if (this.eventKey !== window.key) {
       this.eventKey = window.key; this.request = null; this.nextAction = 'query'; this.failures = 0;
       for (const key of this.completed) if (Number(key.split(':')[1]) < now - DAY) this.completed.delete(key);
     }
     // A queued sign-up must never survive the ten-minute registration deadline.
     if (this.nextAction === 'signup' && now >= window.signupEnd) this.nextAction = 'query';
+    const frames = [...this.contexts()];
+    if (frames.length !== 1) {
+      this.request = null; this.nextAction = 'query';
+      this.report?.('等待唯一的游戏页面就绪'); this.schedule(3000); return;
+    }
+    const [contextId] = frames;
+    if (this.request && this.request.contextId !== contextId) this.request = null;
+    if (this.nextAction !== 'query' && (contextId !== this.verifiedFrame || now-this.verifiedAt > 5000 || now<this.verifiedAt))
+      this.nextAction = 'query';
     const request = this.request || (this.request = { action: this.nextAction, token: crypto.randomBytes(12).toString('hex'), polls: 0 });
     try {
-      let result;
-      for (const contextId of this.contexts()) {
-        if (request.contextId !== undefined && request.contextId !== contextId) continue;
-        const response = await this.api.sendCommand('Runtime.evaluate', {
-          contextId, returnByValue: true,
-          expression: '(' + callFairy.toString() + ')(' + JSON.stringify(window.kind) + ',' + JSON.stringify(request.submitted ? 'state' : request.action) + ',' + JSON.stringify(request.token) + ')'
-        });
-        if (!this.active || epoch !== this.epoch) return;
-        const value = response.result?.value;
-        if (value && value.status !== 'unsupported') { result = value; request.contextId = contextId; request.submitted = true; break; }
+      const response = await this.api.sendCommand('Runtime.evaluate', {
+        contextId, returnByValue: true,
+        expression: '(' + callFairy.toString() + ')(' + JSON.stringify(window.kind) + ',' + JSON.stringify(request.submitted ? 'state' : request.action) + ',' + JSON.stringify(request.token) + ')'
+      });
+      if (!this.active || epoch !== this.epoch) return;
+      const current = [...this.contexts()];
+      if (current.length !== 1 || current[0] !== contextId || this.clock.now() >= window.end ||
+          this.blocked?.() || (this.allowed && !this.allowed(window.kind))) {
+        this.request = null; this.nextAction = 'query'; this.schedule(1500); return;
       }
+      const result = response.result?.value;
+      request.contextId = contextId;
+      request.submitted = true;
       if (result?.status === 'pending' && ++request.polls < 30) { this.schedule(500); return; }
       this.request = null; this.nextAction = 'query';
       if (result?.status === 'entered') return this.finish(window, '已确认进入，停止本场检查');
       if (result?.status !== 'ok') return this.retry(window);
       if (request.action !== 'query') {
+        this.report?.(({signup:'已发送报名请求',auto:'已请求自动进入',enter:'已请求进场'})[request.action]||'正在确认');
         if (request.action === 'signup') this.log('仙界自动参加：报名请求成功，重新确认报名状态');
         if (request.action === 'auto') this.log('仙界自动参加：已请求开启游戏自动进入，重新确认状态');
         this.schedule(request.action === 'enter' ? 10000 : 1000); return;
@@ -105,7 +123,9 @@ class FairyActivity {
       const state = result.state;
       if (!validState(state)) return this.retry(window);
       this.failures = 0;
-      const action = decide(window, state, this.clock.now());
+      this.verifiedFrame = contextId;
+      this.verifiedAt = this.clock.now();
+      const action = decide(window, state, this.verifiedAt);
       if (action === 'done') return this.finish(window, state.entered ? '已确认进入，停止本场检查' : '本场已不允许参加，停止检查');
       this.nextAction = action === 'wait' ? 'query' : action;
       if (action !== 'wait') this.schedule(1000);
@@ -116,11 +136,13 @@ class FairyActivity {
     } catch (_) { if (this.active && epoch === this.epoch) { this.request = null; this.nextAction = 'query'; this.retry(window); } }
   }
   retry(window) {
+    this.report?.('状态暂未就绪，活动时间内重试');
     if (++this.failures === 1) this.log('仙界自动参加：状态暂未就绪，活动时间内稍后重试');
     this.schedule(Math.min(this.failures < 3 ? 15000 : 60000, Math.max(1000, window.end - this.clock.now())));
   }
   finish(window, reason) {
     this.log('仙界自动参加：' + (window.kind === 'arena' ? '仙界竞技场，' : '仙界战场，') + reason);
+    this.report?.((window.kind==='arena'?'竞技场':'战场')+' · '+reason,reason.startsWith('已确认进入'));
     this.completed.add(window.key); this.request = null; this.nextAction = 'query';
     this.schedule(activityWindow(window.end).start - this.clock.now() + 1500);
   }

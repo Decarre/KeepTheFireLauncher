@@ -55,6 +55,7 @@ const modes = new Map([
 ]);
 
 class Arena extends NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
   constructor(...args) {
     super(...args);
     this.label = '竞技场';
@@ -129,8 +130,8 @@ class Arena extends NinjaQuiz {
       if (!this.active || epoch !== this.epoch) return;
       this.completed = result.completed || 0;
       if (result.status === 'done') {
-        if (!this.attemptCount) return this.stop(this.task.done);
-        return this.stop(this.completed >= this.attemptCount ? CUSTOM_COMPLETED : '竞技场未打满指定场数，请刷新游戏后重试');
+        if (!this.attemptCount) return this.complete('success',this.task.done);
+        return this.completed>=this.attemptCount?this.complete('success',CUSTOM_COMPLETED):this.stop('竞技场未打满指定场数，请刷新游戏后重试');
       }
       if (result.status !== 'ok') return this.stop(result.message || this.label + '状态不可用，已停止');
       const progressPhase = ['waitingCaptain', 'requeue'].includes(result.phase) ? 'matching' : result.phase;

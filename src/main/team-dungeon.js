@@ -16,6 +16,7 @@ function flashCall(action, value, token) {
  return {status:'unsupported'};
 }
 class TeamDungeon {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(api, contexts, log, clock = {now:Date.now,setTimeout,clearTimeout}, kind='team') {Object.assign(this,{api,contexts,log,clock,kind});this.active=false;this.epoch=0;this.summary='未启动';this.completed=0;this.remaining=null;}
  get label(){return this.kind==='abundance'?'丰饶之间刷铜币':'组队副本';}
  rewardQuotas(s) {
@@ -87,7 +88,7 @@ class TeamDungeon {
        if(this.rewardRefreshRetried)return this.stop('奖励次数未减少，已停止，请检查本次领奖结果');
        this.rewardRefreshRetried=true;
        const r=await this.call('list');if(!this.active || epoch!==this.epoch)return;
-       if(r.status==='closed')return this.stop(CLOSED);
+       if(r.status==='closed')return this.complete('skipped',CLOSED);
        if(!['ok','pending'].includes(r.status))return this.stop('刷新奖励次数失败，已停止');
        this.summary='正在重新检查奖励次数';this.schedule();return;
       }
@@ -101,31 +102,31 @@ class TeamDungeon {
      }
      if(this.remaining===0){
       const r=await this.call('closePanel');if(!this.active || epoch!==this.epoch)return;
-      if(r.status==='ok')return this.stop('奖励次数已用完');
+      if(r.status==='ok')return this.complete('success','奖励次数已用完');
       if(r.status!=='pending')return this.stop('奖励次数已用完，副本页面未能自动关闭');
       this.phase='closing';this.summary='奖励次数已用完，正在关闭'+this.label+'页面';this.deadline=this.clock.now()+5000;this.schedule();return;
      }
      if(!quotas && this.previousRemaining!==null && this.remaining>=this.previousRemaining)return this.stop('奖励次数未减少，已停止，请检查本次领奖结果');
-     if(!s.available)return this.stop('所选副本或难度尚未开放');
+     if(!s.available)return this.complete('skipped','所选副本或难度尚未开放');
      if(s.blockedReason)return this.stop(s.blockedReason);
      if(s.cooldown>0){this.phase='cooldown';this.cooldownUntil=this.clock.now()+s.cooldown*1000;this.summary='试炼冷却中，等待后继续';this.schedule();return;}
      const next=this.formationReady ? 'enter' : 'formation';
      if(next==='enter')this.previousQuotas=quotas;
      if(!quotas)this.previousRemaining=this.remaining;
      const r=await this.call(next);if(!this.active || epoch!==this.epoch)return;
-     if(r.status==='closed')return this.stop(CLOSED);
+     if(r.status==='closed')return this.complete('skipped',CLOSED);
      if(!['ok','pending'].includes(r.status))return this.stop(r.message || '无法进入所选副本');
      this.phase=next;this.summary=next==='formation'?'正在切换出战编队':'正在进入'+this.options.dungeon;this.deadline=this.clock.now()+30000;
     }
    } else if(this.phase==='closing') {
-    if(s.panelClosed)return this.stop('奖励次数已用完');
+    if(s.panelClosed)return this.complete('success','奖励次数已用完');
    } else if(this.phase==='formation') {
     if(s.command==='failed')return this.stop('出战编队切换失败，已停止');
     if(s.command==='ok') {
      this.formationReady=true;
      this.previousQuotas=this.rewardQuotas(s);
      const r=await this.call('enter');if(!this.active || epoch!==this.epoch)return;
-     if(r.status==='closed')return this.stop(CLOSED);
+     if(r.status==='closed')return this.complete('skipped',CLOSED);
      if(!['ok','pending'].includes(r.status))return this.stop(r.message || '进入副本失败');
      this.phase='enter';this.summary='正在进入'+this.options.dungeon;this.deadline=this.clock.now()+30000;
     }
@@ -134,7 +135,7 @@ class TeamDungeon {
     if(s.rewardDone) {
      this.completed++;this.rewardRefreshRetried=false;this.summary='已完成 '+this.completed+' 次，正在更新奖励次数';
      const r=await this.call('list');if(!this.active || epoch!==this.epoch)return;
-     if(r.status==='closed')return this.stop(CLOSED);
+     if(r.status==='closed')return this.complete('skipped',CLOSED);
      if(!['ok','pending'].includes(r.status))return this.stop('刷新奖励次数失败，已停止');
      this.phase='list';this.deadline=this.clock.now()+30000;
     } else if(s.engaged && this.phase==='enter') {this.phase='battle';this.summary='正在挑战'+this.options.dungeon+(this.kind==='abundance'?'（简单）':'');this.deadline=this.clock.now()+20*60000;}

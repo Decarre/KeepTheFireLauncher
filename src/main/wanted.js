@@ -3,6 +3,7 @@ const {NinjaQuiz}=require('./ninja-quiz');
 const TARGET_SPAWN_WAIT = 3000;
 function flashCall(action,data,token){for(const movie of document.querySelectorAll('object,embed'))if(typeof movie.easyWanted==='function'){try{return JSON.parse(movie.easyWanted(action,JSON.stringify(data),token));}catch(_){}}return {status:'unsupported'};}
 class Wanted extends NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(...args){super(...args);this.label='通缉任务';this.remaining=null;}
  state(){return {...super.state(),remaining:this.remaining,options:this.options,managerRequired:this.managerRequired};}
  async call(action,data={}){for(const contextId of this.contexts()){
@@ -35,7 +36,7 @@ class Wanted extends NinjaQuiz {
   return this.navigate(s,epoch,true);
  }
  async finish(s,epoch){
-  if(s.village && !s.moving){if(s.joined && this.options.soloTeam===true)return this.request('leaveTeam','leaving','正在退出通缉队伍',epoch);await this.call('close');if(this.active && epoch===this.epoch)return this.stop('通缉任务已完成，已返回木叶村');return;}
+  if(s.village && !s.moving){if(s.joined && this.options.soloTeam===true)return this.request('leaveTeam','leaving','正在退出通缉队伍',epoch);await this.call('close');if(this.active && epoch===this.epoch)return this.complete('success','通缉任务已完成，已返回木叶村');return;}
   return this.request('home','finishHome','通缉任务已完成，正在返回木叶村',epoch);
  }
  async tick(){

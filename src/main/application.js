@@ -28,7 +28,7 @@ const { OFFICIAL, QQGAME, attachLoginMemory } = require('./game-runtime');
 const easyplusplus = require('./easyplusplus-launch');
 const easyplusplusControl = require('./easyplusplus-control');
 
-function start({ app, paths, settings, resource }) {
+function start({ app, paths, settings, resource, backups }) {
   const development = !app.isPackaged && process.env.EASYLAUNCHER_DEV_SESSION === '1';
   const log = require('./logger')(paths.logs);
   const animations = new (require('./animation-cache').AnimationCache)(paths.root, settings, log);
@@ -55,7 +55,8 @@ function start({ app, paths, settings, resource }) {
   const selectedGuests = new Map();
   const visibleGuests = new WeakMap();
   const rounds = new (require('./activity-round').ActivityRounds)();
-  const activities = new (require('./timed-activities').Activities)(path.join(paths.root,'timed-activities.json'),()=>settings.get('autoFairyActivity'));
+  const taskClock=new (require('./task-clock').TaskClock)(undefined,()=>log('任务调度异常，请检查当前任务'));
+  const activities = new (require('./timed-activities').Activities)(path.join(paths.root,'timed-activities.json'),()=>settings.get('autoFairyActivity'),taskClock);
   let recorder;
   let updateCheck, updateShown = false;
   const activeGuest = () => {
@@ -65,6 +66,7 @@ function start({ app, paths, settings, resource }) {
   const qualityControllers = new Map();
   const renderScales = new Map();
   const visibilityControllers = new Map();
+  const health=new (require('./runtime-health').RuntimeHealth)({settings,animations,controllers:visibilityControllers,app,clock:taskClock});
   const fpsWindows = new WeakSet();
   const fpsGuests = new WeakMap();
   function syncFpsMonitor(win) {
@@ -82,7 +84,14 @@ function start({ app, paths, settings, resource }) {
     win.webContents.send('game-fps', next?.id, null);
   }
   const replayStore=new (require('./battle-replays').BattleReplays)(path.join(paths.root,'replays'),()=>broadcast('battle-replays-changed'));
-  let dailyPlans;
+  let dailyPlans,ledger,plansChanged;
+  function plans(){
+    if(!dailyPlans){
+      dailyPlans=new (require('./daily-plans').DailyPlans)(path.join(paths.root,'daily-plans.json'));
+      dailyPlans.onEdit=()=>plansChanged?.();
+    }
+    return dailyPlans;
+  }
   let shopPlans;
   let mapPlayersToggle = Promise.resolve();
   function syncMapPlayers(controller) {
@@ -274,7 +283,7 @@ function start({ app, paths, settings, resource }) {
       renderScales.set(guest,new GameRenderScale(guest,log,settings.get('easyPlusPlusMode')||settings.get('renderWidth')==='auto',settings.get('gameRenderDensity')));
       guest.once('destroyed',()=>renderScales.delete(guest));
       visibilityControllers.set(guest, new PlayerVisibility(guest, log, {
-        waitForLogin: true,
+        taskClock,waitForLogin: true,
         onPotionGain: payload => { if (settings.get('recordPotionGains')) onPotionGain(payload); },
         potionLoggingEnabled: () => settings.get('recordPotionGains'),
         onMerchantPurchase,
@@ -284,9 +293,9 @@ function start({ app, paths, settings, resource }) {
         fragmentDetailsEnabled: () => settings.get('fragmentDetails'),
         skillTooltipScrollEnabled: () => settings.get('skillTooltipScroll'),
         combatChangeDetailsEnabled: () => settings.get('combatChangeDetails'),
-        gameFrameRate: () => settings.get('gameFrameRate'),
+        gameFrameRate: () => health.rate(guest),
         onFps: fps => { if (!win.isDestroyed() && fpsGuests.get(win) === guest) win.webContents.send('game-fps', guest.id, fps); },
-        fairyActivityEnabled: () => settings.get('autoFairyActivity'),
+        fairyActivityEnabled: () => false,
         onlineGiftsEnabled: () => settings.get('autoOnlineGifts'),
         festivalGiftsEnabled: () => settings.get('autoFestivalGifts'),
         merchantPurchasesEnabled: () => settings.get('autoMerchantPotions'),
@@ -302,9 +311,11 @@ function start({ app, paths, settings, resource }) {
               JSON.stringify({ time, tabId: guest.id, ...detail, ...(learned ? { learned } : {}) }) + '\n', 'utf8');
           } catch (_) { log('喵问答辅助：写入题目记录失败'); }
         },
-        resource: { enabled: key => settings.get(key), animations }
+        resource: { enabled: key => key==='gameFrameRate'?(settings.get(key)||settings.get('performanceMode')==='idle'):settings.get(key), animations }
       }));
       const replayController=visibilityControllers.get(guest);
+      replayController.visible=()=>!win.isDestroyed()&&win.isVisible()&&!win.isMinimized()&&visibleGuests.get(win)===guest.id;
+      if(replayController.resource)replayController.resource.foreground=()=>activeGuest()===guest.id;
       replayController.battleReplays=new (require('./battle-replay-capture').BattleReplayCapture)(replayController,replayStore,()=>settings.get('battleReplayCapture'),log);
       animations.attach(replayController);
       guest.once('destroyed', () => qualityControllers.delete(guest));
@@ -320,12 +331,27 @@ function start({ app, paths, settings, resource }) {
           const controller=visibilityControllers.get(guest);
           if(controller){
             rounds.cancel(guest);
-            activities.bind(controller,qq+':'+zoneId,token=>{
-              if(guest.isDestroyed()||activeGuest()!==guest.id||visibleGuests.get(win)!==guest.id)return;
-              return runActivity(win,guest.id,{kind:'beast',action:'auto',token},true);
+            activities.bind(controller,qq+':'+zoneId,async(token,kind)=>{
+              const binding=activities.bindings.get(controller);
+              if(!binding||binding.token!==token||guest.isDestroyed())return;
+              try{
+                await runActivity(win,guest.id,{kind,action:'auto',token},true);
+                // Do not switch away from an active or unconfirmed fox session.
+                return kind==='fox'&&!activities.canFox(binding,Date.now());
+              }
+              catch(e){
+                const field=kind==='fox'?'foxStatus':'captureStatus';
+                if(binding[field]!==e.message)log('限时任务 '+kind+'：'+e.message);
+                if(activities.bindings.get(controller)===binding&&binding.token===token){
+                  binding.record(kind==='fox'?'九尾':'通灵兽',e.message);
+                  binding[field]=e.message;
+                }
+              }
             },notice=>{
               if(!guest.isDestroyed()&&!win.isDestroyed())win.webContents.send('gvg-status',guest.id,notice?.message);
-            },()=>rounds.jobs.has(guest)||!controller.loginConfirmed||controller.dailyQueue.active||controller.dailyQueue.stopping||controller.trusteeship?.active);
+            },()=>rounds.jobs.has(guest)||!controller.loginConfirmed||controller.trusteeship?.active,()=>rounds.jobs.has(guest));
+            const timed=activities.bindings.get(controller)?.value;
+            if(timed)log('限时任务已绑定：'+Object.keys(timed).filter(k=>timed[k]===true).join('、'));
             if (settings.get('ninjaPins')) {
               controller.ninjaPins.bind(ninjaPins, qq, zoneId, controller.potionGameContexts)
                 .catch(() => log('忍者置顶：角色配置读取失败'));
@@ -337,7 +363,9 @@ function start({ app, paths, settings, resource }) {
               catch (_) { log('商人体力药水：读取角色勾选状态失败'); }
             }
             controller.dailyProfileReady=Promise.resolve().then(()=>{
-              dailyPlans=dailyPlans || new (require('./daily-plans').DailyPlans)(path.join(paths.root,'daily-plans.json'));
+              plans();
+              ledger=ledger||new (require('./task-ledger').TaskLedger)(path.join(paths.root,'task-ledger.json'));
+              controller.dailyQueue.ledger=ledger;
               return controller.dailyQueue.bindProfile(dailyPlans,dailyPlans.key(qq,zoneId));
             });
             controller.dailyProfileReady.catch(error=>log('自动日常配置加载失败：'+error.message));
@@ -347,6 +375,8 @@ function start({ app, paths, settings, resource }) {
         onLoginSaved: () => visibilityControllers.get(guest)?.confirmLogin()
       });
       guest.on('render-process-gone', (_event, details) => {
+        rounds.cancel(guest);
+        replayController.dailyQueue.stop('渲染进程退出，请核对本项结果后继续').catch(()=>log('日常中断，请核对游戏记录'));
         log(`游戏标签 ${guest.id}：渲染进程退出 ${details.reason} (${details.exitCode})`);
         scheduleActiveFlash();
       });
@@ -398,67 +428,10 @@ function start({ app, paths, settings, resource }) {
     win.loadFile(renderer('game.html')).catch(failGameWindow);
     return win;
   }
-  function officialGuest(guest) {
-  try {
-    const url = new URL(guest.getURL());
-    if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
-    if (url.hostname === 'minigame.qq.com') {
-      return url.pathname.replace(/\/$/, '') === '/plat/social_hall/app_frame' &&
-        url.searchParams.get('appid') === '10190';
-    }
-    return url.hostname === 'game.huoying.qq.com' || url.hostname === 'huoying.qq.com';
-  } catch (_) { return false; }
-}
-
-  async function runActivity(win,id,options,scheduled=false){
-      if(!games.has(win))throw Error('请在游戏窗口操作');
-      const guest=[...(guests.get(win)||[])].find(item=>item.id===id&&!item.isDestroyed());
-      if(!guest)throw Error('请先选择游戏标签');
-      if(options.action==='stop'){rounds.cancel(guest);return;}
-      if(options.action!=='auto'||!['beast','fox'].includes(options.kind))throw Error('不支持的活动');
-      const controller=visibilityControllers.get(guest);
-      const binding=activities.bindings.get(controller);
-      const {action,kind,token}=options;
-      if(!binding||binding.token!==token)throw Error('请重新打开当前角色的活动页');
-      if(binding.gvg?.attempt||binding.gvg?.request){
-        if(scheduled)return;
-        throw Error('正在检查忍战或确认进场，请稍后再试');
-      }
-      if(scheduled&&(!activities.canCapture(binding,Date.now())||rounds.jobs.has(guest)))return;
-
-      const valid=()=>(!recorder||recorder.state(guest).mode==='idle') && !guest.isDestroyed() && !win.isDestroyed() &&
-        activeGuest()===id && visibleGuests.get(win)===id && visibilityControllers.get(guest)===controller &&
-        activities.bindings.get(controller)===binding && binding.token===token && controller.loginConfirmed && controller.hasAuthenticatedPlayer() &&
-        !controller.dailyQueue.active && !controller.dailyQueue.stopping && !controller.trusteeship?.active &&
-        !activities.busy(controller,Date.now()) &&
-        officialGuest(guest);
-      if(scheduled){
-        if(!valid())return;
-        const check=()=>{if(!valid()||rounds.jobs.has(guest)||binding.gvg?.request||binding.gvg?.attempt)throw Error('等待前台角色空闲');};
-        const state=await require('./boss-entry').adapter(controller,'beast',check)('state');
-        check();
-        if(state!=='open'&&!/^inside:[1-9]\d*$/.test(state)){
-          binding.captureStatus=state==='closed'?'尚未开放，稍后再检查':'等待角色空闲或活动状态更新';
-          return;
-        }
-        if(!activities.canCapture(binding,Date.now()))return;
-      }
-      if(!valid())throw Error('请保持游戏在前台，先停止日常或托管');
-      const notify=message=>{
-        if(!win.isDestroyed())win.webContents.send('activity-round-status',id,message,rounds.jobs.has(guest));
-      };
-      const cancelBattle=()=>rounds.cancel(guest);
-      try{
-        if(action==='auto')win.on('resize',cancelBattle);
-        const reserve=kind==='beast'&&action==='auto'?()=>{
-          if(!valid())throw Error('角色或配置已变化');
-          activities.reserveCapture(binding,scheduled);
-        }:undefined;
-        const result=await rounds.run({reserve,guest,controller,valid,kind,notify,retreat:options.retreat===true});
-        notify(result);
-      }catch(error){notify(error.message);}
-      finally{win.removeListener('resize',cancelBattle);}
-  }
+  const runActivity=require('./activity-runner')({
+    games,guests,rounds,activities,visibilityControllers,activeGuest,visibleGuests,log,
+    recording:guest=>recorder&&recorder.state(guest).mode!=='idle'
+  });
   function registerIpc() {
     ipcMain.on('get-flash-preload-settings', event => {
       event.returnValue = qualityControllers.has(event.sender)
@@ -472,6 +445,7 @@ function start({ app, paths, settings, resource }) {
       if (result.error) pending.reject(new Error(result.error));
       else pending.resolve(result);
     });
+    handle('runtime-health',()=>health.snapshot());
     handle('launcher-state', () => ({ version, settings: settings.all(), appearance: colors(), development, cacheTrial: /-CacheTest\.exe$/i.test(process.execPath), bossError, dataPath: paths.root, themes: Object.fromEntries(Object.entries(THEMES).map(([id, t]) => [id, t.name])), speedAvailable: speed.available(), startupTargets: accounts.startupTargets(), usageNoticeTitle, usageNotice }));
     handle('open-data', () => shell.openPath(paths.root));
     handle('open-project-home', () => shell.openExternal('https://github.com/yilaixiaohei/EasyLauncher'));
@@ -530,6 +504,7 @@ function start({ app, paths, settings, resource }) {
       if (key === 'fragmentDetails' || key === 'skillTooltipScroll' || key === 'combatChangeDetails' || key === 'gameFrameRate') {
         for (const controller of visibilityControllers.values()) controller.updateDisplaySettings();
       }
+      if(key==='performanceMode')health.refresh();
       if (key === 'autoFairyActivity') activities.refreshDefaults();
       if (key === 'autoOnlineGifts') for (const controller of visibilityControllers.values()) controller.updateOnlineGifts();
       if (key === 'autoFestivalGifts' && !value) for (const controller of visibilityControllers.values()) controller.festivalGifts.stop();
@@ -593,110 +568,25 @@ function start({ app, paths, settings, resource }) {
       const { active, starting, stopping } = controller.meowQuiz.state();
       if (active || starting || stopping) throw Error('请先停止当前标签页的喵问答');
     }
-    handle('sealed-ninja', async (event, action, id) => {
-      if (!settings.get('dailyTasks') && !['state','stop'].includes(action)) throw new Error('自动日常未开启');
+    const {createAddon} = require('./hyol-addon');
+    const addon = createAddon(resource('native','hyol-addon.exe'),
+      app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(), dialog);
+    handle('checkin', (event, action, input) => {
       const win = BrowserWindow.fromWebContents(event.sender);
-      if (!games.has(win) || !['state','start','stop'].includes(action)) throw new Error('不支持的操作');
-      const guest = [...(guests.get(win) || [])].find(item => item.id === id && !item.isDestroyed());
-      const controller = guest && visibilityControllers.get(guest);
-      if (!controller) throw new Error('请先选择游戏标签');
-      if (action === 'state') return controller.sealedNinja.state();
-      if (action === 'start') {
-        requireMeowIdle(controller);
-        if (controller.wanted.active || controller.wanted.state().stopping) throw new Error('请先停止通缉任务');
-        if (controller.befall.active || controller.befall.state().stopping) throw new Error('请先停止强者降临任务');
-        if (controller.rankedBattle.active || controller.rankedBattle.state().stopping) throw new Error('请先停止排位战任务');
-        if (controller.survival.active || controller.survival.state().stopping) throw new Error('请先停止生存演习任务');
-        if (controller.ninjaQuiz.active || controller.ninjaQuiz.state().stopping) throw new Error('请先停止忍者测验任务');
-        if (controller.dailyQueue.active || controller.dailyQueue.stopping) throw new Error('请先停止自动日常队列');
-        if (!controller.hasAuthenticatedPlayer()) throw new Error('请先进入游戏');
-        if (controller.teamDungeon.active) throw new Error('请先停止组队副本任务');
-        if (controller.abundance.active) throw new Error('请先停止丰饶之间刷铜币任务');
-        return controller.sealedNinja.start();
-      }
-      return controller.sealedNinja.stop();
-    });
-    handle('team-dungeon', async (event, action, id, options) => {
-      if (!settings.get('dailyTasks') && !['state','stop'].includes(action)) throw new Error('自动日常未开启');
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!games.has(win) || !['state','start','stop'].includes(action)) throw new Error('不支持的操作');
-      const guest = [...(guests.get(win) || [])].find(item => item.id === id && !item.isDestroyed());
-      const controller = guest && visibilityControllers.get(guest);
-      if (!controller) throw new Error('请先选择游戏标签');
-      if (action === 'state') return controller.teamDungeon.state();
-      if (action === 'start') {
-        requireMeowIdle(controller);
-        if (controller.wanted.active || controller.wanted.state().stopping) throw new Error('请先停止通缉任务');
-        if (controller.befall.active || controller.befall.state().stopping) throw new Error('请先停止强者降临任务');
-        if (controller.rankedBattle.active || controller.rankedBattle.state().stopping) throw new Error('请先停止排位战任务');
-        if (controller.survival.active || controller.survival.state().stopping) throw new Error('请先停止生存演习任务');
-        if (controller.ninjaQuiz.active || controller.ninjaQuiz.state().stopping) throw new Error('请先停止忍者测验任务');
-        if (controller.dailyQueue.active || controller.dailyQueue.stopping) throw new Error('请先停止自动日常队列');
-        if (!controller.hasAuthenticatedPlayer()) throw new Error('请先进入游戏');
-        if (controller.sealedNinja.active) throw new Error('请先停止封印忍者任务');
-        if (controller.abundance.active) throw new Error('请先停止丰饶之间刷铜币任务');
-        return controller.teamDungeon.start(options);
-      }
-      return controller.teamDungeon.stop();
-    });
-    handle('abundance', async (event, action, id, options) => {
-      if (!settings.get('dailyTasks') && !['state','stop'].includes(action)) throw new Error('自动日常未开启');
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!games.has(win) || !['state','start','stop'].includes(action)) throw new Error('不支持的操作');
-      const guest = [...(guests.get(win) || [])].find(item => item.id === id && !item.isDestroyed());
-      const controller = guest && visibilityControllers.get(guest);
-      if (!controller) throw new Error('请先选择游戏标签');
-      if (action === 'state') return controller.abundance.state();
-      if (action === 'start') {
-        requireMeowIdle(controller);
-        if (controller.wanted.active || controller.wanted.state().stopping) throw new Error('请先停止通缉任务');
-        if (controller.befall.active || controller.befall.state().stopping) throw new Error('请先停止强者降临任务');
-        if (controller.rankedBattle.active || controller.rankedBattle.state().stopping) throw new Error('请先停止排位战任务');
-        if (controller.survival.active || controller.survival.state().stopping) throw new Error('请先停止生存演习任务');
-        if (controller.ninjaQuiz.active || controller.ninjaQuiz.state().stopping) throw new Error('请先停止忍者测验任务');
-        if (controller.dailyQueue.active || controller.dailyQueue.stopping) throw new Error('请先停止自动日常队列');
-        if (!controller.hasAuthenticatedPlayer()) throw new Error('请先进入游戏');
-        if (controller.sealedNinja.active || controller.teamDungeon.active) throw new Error('请先停止当前标签页的其他自动日常任务');
-        return controller.abundance.start(options);
-      }
-      return controller.abundance.stop();
-    });
-    const checkin = require('./checkin')(paths.root, undefined, undefined, resource('native','easy-dpapi.exe'));
-    handle('checkin', (event, action, account) => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!games.has(win) || win.webContents!==event.sender) throw new Error('请从游戏窗口打开签到');
-      return checkin(action, win, account);
+      if (!win || (win !== launcher && !games.has(win)) || win.webContents !== event.sender) throw new Error('请从续火打开签到');
+      return addon(action, win, input);
     });
     handle('timed-activities', (event,id,payload) => {
       const win=BrowserWindow.fromWebContents(event.sender);
       const guest=[...(guests.get(win)||[])].find(g=>g.id===id&&!g.isDestroyed());
       if(!games.has(win)||!guest||visibleGuests.get(win)!==id)throw Error('请先选择游戏标签');
       if(payload && rounds.jobs.has(guest))throw Error('请先停止正在运行的活动');
-      return activities.state(visibilityControllers.get(guest),payload);
+      const state=activities.state(visibilityControllers.get(guest),payload);
+      if(payload)log('限时任务已保存：'+Object.keys(state.value).filter(k=>state.value[k]===true).join('、'));
+      return state;
     });
     handle('activity-round',(event,id,options)=>runActivity(BrowserWindow.fromWebContents(event.sender),id,options));
-    handle('daily-queue', async (event, action, id, payload) => {
-      if (!settings.get('dailyTasks') && !['state','stop'].includes(action)) throw new Error('自动日常未开启');
-      const win = BrowserWindow.fromWebContents(event.sender);
-      const configurationActions=['create','select','rename','delete'];
-      if (!games.has(win) || !['state','save','start','stop','clearActivity',...configurationActions].includes(action)) throw new Error('不支持的操作');
-      const guest = [...(guests.get(win) || [])].find(item => item.id === id && !item.isDestroyed());
-      const controller = guest && visibilityControllers.get(guest);
-      if (!controller) throw new Error('请先选择游戏标签');
-      if(action==='start' && rounds.jobs.has(guest))throw Error('请先停止限时活动');
-      const queue = controller.dailyQueue;
-      const needsProfile=['save','start',...configurationActions].includes(action);
-      if((action==='state' || needsProfile) && controller.dailyProfileReady)await controller.dailyProfileReady;
-      if (action === 'state') return queue.state();
-      if(needsProfile && !queue.profile)throw new Error('请先进入角色，自动日常配置会按角色保存');
-      if (configurationActions.includes(action)) return queue.configure(action,payload || {});
-      if (action === 'save') return queue.save(payload?.items,payload?.trustAfter,payload?.expectedId);
-      if (action === 'clearActivity') return queue.clearActivity();
-      if (action === 'stop') return queue.stop();
-      if (!controller.hasAuthenticatedPlayer()) throw new Error('请先进入游戏');
-      requireMeowIdle(controller);
-      return queue.start(payload?.expectedId);
-    });
+    require('./task-ipc')({handle,settings,BrowserWindow,games,guests,visibilityControllers,rounds,requireMeowIdle,dialog});
     handle('meow-quiz', async (event, action, id) => {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (!games.has(win) || !['state', 'start', 'stop'].includes(action)) throw Error('不支持的操作');
@@ -707,6 +597,7 @@ function start({ app, paths, settings, resource }) {
       if (action === 'stop') return controller.meowQuiz.stop();
       if (!settings.get('meowQuizAssist')) throw Error('喵问答辅助未开启');
       if (!controller.hasAuthenticatedPlayer()) throw Error('请先进入游戏');
+      controller.dailyQueue.timed?.assertManual();
       return controller.meowQuiz.start(async () => {
         const queue = controller.dailyQueue;
         await queue.stop('已停止自动日常，开始喵问答');
@@ -971,6 +862,7 @@ function start({ app, paths, settings, resource }) {
         } else if (visibleGuests.get(win) === guest.id) visibleGuests.delete(win);
         if(!data.throttled)selectedGuests.set(win,guest.id);
         else if(selectedGuests.get(win)===guest.id)selectedGuests.delete(win);
+        health.refresh();
         rounds.checkForeground();
         if (fpsWindows.has(win)) syncFpsMonitor(win);
         recorder?.foregroundChanged();
@@ -1028,6 +920,7 @@ function start({ app, paths, settings, resource }) {
   app.on('activate', () => { if (app.isReady()) showLauncher(); });
   let quitting = false;
   app.on('before-quit', () => {
+    health.stop();taskClock.stop();
     quitting = true;
     animations.stop();
     audioVolume.stop();
@@ -1035,6 +928,10 @@ function start({ app, paths, settings, resource }) {
   });
   app.once('will-quit',()=>boss.destroy());
   app.whenReady().then(async () => {
+    const power=require('electron').powerMonitor;
+    const wake=()=>taskClock.wake();
+    power.on('resume',wake);
+    app.once('will-quit',()=>power.removeListener('resume',wake));
     try {
       videoCache = new VideoCache({ directory: paths.media, resources: resource('videos'), log });
       videoCache.enabled = settings.get('h264Cache');
@@ -1054,6 +951,7 @@ function start({ app, paths, settings, resource }) {
     speed = new SpeedControl(app, resource, paths.temp, log);
     speed.mode=settings.get('speedMode');speed.onUpdate=sendSpeeds;
     scheduler=new ForegroundScheduler(app,speed,activeGuest,log);
+    plansChanged=require('./sync-controls')({backups,games,root:paths.root,plans,activities,accounts,protect:(input,decrypt)=>protectWindows(input,decrypt,dpapi),handle,launcher:()=>launcher,dialog,app});
     registerIpc();
     const control = easyplusplusControl.listen(async command => {
       const cards = easyplusplusControl.catalog(accounts);

@@ -1,10 +1,56 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
-<title>KeepTheFireLauncher</title><link rel="stylesheet" href="launcher.css"><link rel="stylesheet" href="scrollbars.css"><link rel="stylesheet" href="ui-common.css"></head><body>
-<header><span class="brand"><img src="app-icon.svg" width="28" height="28" alt=""> KeepTheFireLauncher</span><div class="window-controls"><button id="minimize" aria-label="最小化">−</button><button id="close" aria-label="关闭窗口">×</button></div></header>
+<title>续火 1.6.1</title><link rel="stylesheet" href="launcher.css"><link rel="stylesheet" href="scrollbars.css"><link rel="stylesheet" href="ui-common.css"><link rel="stylesheet" href="checkin.css"></head><body>
+<header><span class="brand"><img src="app-icon.svg" width="28" height="28" alt=""> 续火 1.6.1</span><div class="window-controls"><button id="minimize" aria-label="最小化">−</button><button id="close" aria-label="关闭窗口">×</button></div></header>
 <main>
 <button class="game-card primary" id="launchGame"><span><strong>火影忍者 Online</strong><small>启动游戏 · 支持多账号</small></span><span class="arrow">↗</span></button>
+<details class="settings settings-panel" id="syncPanel"><summary>配置同步与备份</summary>
+<div class="panel-content fire-controls">
+ <p id="syncState" role="status">正在读取…</p>
+ <label>当前角色<select id="syncRole"></select></label>
+ <p id="syncStatus"></p>
+ <div class="actions"><button data-sync="now">立即同步</button><button data-sync="toggle">暂停同步</button></div>
+ <div class="actions" id="resolveSync" hidden><button data-sync="local">保留本机</button><button data-sync="cloud">保留云端</button></div>
+ <details id="firstDevice"><summary>连接云盘</summary>
+ <p>坚果云保留默认地址，续火会自动使用 KeepTheFire 文件夹。每台设备填写同一账号和同一个应用密码，配置会自动加密。</p>
+ <label>目录<input type="url" id="davURL" value="https://dav.jianguoyun.com/dav/"></label>
+ <label>云盘账号<input id="davUser" autocomplete="off"></label>
+ <label>应用密码<input type="password" autocomplete="new-password" id="davPass"></label>
+ <p role="alert" id="connectError"></p>
+ <button data-sync="connect">连接并启用同步</button></details>
+ <details><summary>设备配对（可选）</summary>
+ <button data-sync="export">导出配对文件</button>
+ <p id="pairResult" hidden></p>
+ <label>配对口令<input id="pairCode" type="password" autocomplete="off"></label>
+ <button data-sync="pair">选择 .ktfpair 文件</button>
+ <p>配对文件含加密云盘授权。请与配对口令分开传递，导入后妥善保管或删除。</p></details>
+ <details><summary>本机备份与恢复</summary>
+ <label>备份时间<select id="planCopies"></select></label>
+ <div class="actions"><button data-sync="backup">备份当前配置</button><button data-sync="restore">恢复所选配置</button></div>
+ <p>每个角色最多保存 20 份日常与限时配置，下载覆盖前自动备份。恢复会暂停同步。</p></details>
+ <details id="localCopies"><summary>本机完整备份 · 选择性恢复</summary>
+ <p>升级时自动备份，保留最近 10 份。使用此 Windows 用户加密，仅供本机恢复。</p>
+ <label>本机数据备份<select id="snapshotList"></select></label>
+ <div class="copy-groups">
+ <label><span>偏好与快捷键</span><input id="restore-preferences" type="checkbox" value="preferences" checked></label>
+ <label><span>日常、限时与进度</span><input id="restore-tasks" type="checkbox" value="tasks" checked></label>
+ <label><span>账号与登录凭证</span><input id="restore-roles" type="checkbox" value="roles"></label>
+ <label><span>忍者置顶</span><input id="restore-pins" type="checkbox" value="pins"></label>
+ <label><span>商店与药水</span><input id="restore-shop" type="checkbox" value="shop"></label>
+ <label><span>录制脚本</span><input id="restore-scripts" type="checkbox" value="scripts"></label>
+ <label><span>喵问答学习记录</span><input id="restore-quiz" type="checkbox" value="quiz"></label></div>
+ <div class="actions"><button data-sync="snapshot">立即备份全部</button><button data-sync="rollback">恢复选中项并重启</button></div></details>
+ <p>仅在续火运行时同步。修改后约 12 秒上传，每 5 分钟检查云端。跨设备按相同账号和区服匹配，登录、执行进度及本机共享模板不会上传。</p>
+ <p role="alert" id="syncError"></p>
+</div></details>
+<details class="settings settings-panel" id="runtimePanel"><summary>运行状态与性能</summary>
+<div class="panel-content fire-controls">
+<label>多开模式<select id="performanceMode"><option value="performance">性能 · 保持原设置</option><option value="balanced">均衡 · 后台原版帧率</option><option value="idle">挂机 · 后台目标 15 FPS</option></select></label>
+<p>执行中的任务保留原帧率。更改后如帧率接口未加载，请刷新游戏。内存为渲染进程工作集，共享进程可能重复显示。</p>
+<div id="healthRows" role="status"></div>
+</div></details>
+<details class="settings settings-panel" id="addonPanel"><summary>附加功能</summary><div class="panel-content"><div class="actions"><button type="button" id="openHyol">自动签到 · HYOL 助手</button></div></div></details>
 <details class="settings settings-panel" id="preferencesPanel"><summary>偏好设置</summary><div class="panel-content">
 <label>主题跟随系统<input id="followSystem" type="checkbox"></label>
 <label>外观模式<select id="theme"></select></label>
@@ -40,7 +86,7 @@
 <label>不良状态显示<input id="battleStatusDisplay" type="checkbox"></label>
 <label>时装筛选<input id="fashionFilters" type="checkbox"></label>
 <label>忍者培养、协助、密卷辅助功能<input id="assistLevels" type="checkbox"></label>
-<label><span>忍者置顶<br><small id="ninjaPinsHint" class="hint">刷新已打开的游戏标签后生效</small></span><input id="ninjaPins" type="checkbox" aria-describedby="ninjaPinsHint"></label>
+<label>忍者置顶<input id="ninjaPins" type="checkbox"></label>
 <label>屏蔽其他玩家<input id="isolateMapPlayers" type="checkbox"></label>
 <label>八门遁甲自动修炼<input id="autoEightGates" type="checkbox"></label>
 <label>一键达摩<input id="autoDamo" type="checkbox"></label>
@@ -149,4 +195,4 @@
     </button>
   </div>
 </footer>
-<script src="scrollbars.js"></script><script src="ui-common.js"></script><script src="setting-help.js"></script><script src="shortcut-keys.js"></script><script src="shortcut-settings.js"></script><script src="launcher.js"></script><script src="movie-library.js"></script><script src="animation-library.js"></script></body></html>
+<script src="scrollbars.js"></script><script src="ui-common.js"></script><script src="setting-help.js"></script><script src="shortcut-keys.js"></script><script src="shortcut-settings.js"></script><script src="launcher.js"></script><script src="control-center.js"></script><script src="movie-library.js"></script><script src="animation-library.js"></script><script src="checkin.js"></script></body></html>

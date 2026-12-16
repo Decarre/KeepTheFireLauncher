@@ -101,3 +101,22 @@ test('unknown server data fails closed and errors back off within the event', as
   await h.step(); await h.step(); assert.equal(h.task().delay, 60000);
   assert(h.calls.every(c => c.action === 'query'));
 });
+
+test('registration stays on the verified frame and expires after a stall',async()=>{
+ const h=harness('2026-11-24T19:31:00',()=>({status:'ok',state:ready()}));
+ h.controller.start();
+ await h.step();
+ h.controller.contexts=()=>[2];
+ await h.step();
+ h.now('2026-11-24T19:31:08');
+ await h.step();
+ h.controller.contexts=()=>[2,3];
+ await h.step();
+ assert.deepEqual(h.calls.map(c=>c.action),['query','query','query']);
+});
+test('concurrent fairy wakeups submit at most one native call',async()=>{
+ const h=harness('2026-11-24T19:31:00',()=>({status:'pending'}));
+ h.controller.start();
+ await Promise.all([h.controller.tick(),h.controller.tick()]);
+ assert.equal(h.calls.length,1);
+});

@@ -430,11 +430,11 @@ class AnimationCache {
     if (
       !this.settings.get('animationPreload') ||
       this.hot.has(item.url) ||
-      this.memory + Math.ceil(item.size / 3) * 4 > this.settings.get('animationMemoryMB') * MB
+      this.memory + Math.ceil(item.size / 3) * 4 > (this.runtimeCap??this.settings.get('animationMemoryMB') * MB)
     )
       return;
     const body = await this.read(item);
-    if (this.active(job) && job.generation === this.generation && !this.hot.has(item.url)) {
+    if (this.active(job) && job.generation === this.generation && !this.hot.has(item.url) && this.memory+body.length<=(this.runtimeCap??this.settings.get("animationMemoryMB")*MB)) {
       this.hot.set(item.url, { url: item.url, key: item.key, body });
       this.memory += body.length;
     }

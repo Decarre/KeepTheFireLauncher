@@ -30,7 +30,7 @@ class DailyPlans {
   const next={...this.plans,[key]:profile},temp=this.file+'.tmp';
   fs.mkdirSync(path.dirname(this.file),{recursive:true});
   fs.writeFileSync(temp,JSON.stringify({format:2,plans:next},null,2),'utf8');fs.renameSync(temp,this.file);
-  this.plans=next;
+  this.plans=next;this.onEdit?.();
  }
 }
 module.exports={DailyPlans};

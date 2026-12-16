@@ -149,3 +149,58 @@ test('capture ignores idle fairy timers but respects live events, quiz and stopp
  task.stopCount=1;
  assert.equal(a.busy(c,monday),true);
 });
+test('Thursday fox is opt-in and uses Beijing time, independently of beast settings',()=>{
+ const {foxDue}=require('../src/main/beast-schedule');
+ const at=t=>Date.parse('2026-12-17T'+t+'+08:00');
+ assert.equal(foxDue({},at('20:10')),false);
+ const value={autoFox:true};
+ for(const [time,expected] of [['20:09:59',false],['20:10',true],['20:59:59',true],['21:00',false]])
+   assert.equal(foxDue(value,at(time)),expected);
+ assert.equal(foxDue(value,at('20:10')+86400000),false);
+});
+test('all six switches persist and fox and beast reservations survive save and restart',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'all-timed-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'config.json');
+ let now=Date.parse('2026-12-17T20:10:00+08:00');
+ t.mock.method(Date,'now',()=>now);
+ const c={fairyActivity:{stop(){}},hasAuthenticatedPlayer:()=>true,updateFairyActivity(){}};
+ const a=new Activities(file,()=>false);
+ a.bind(c,'one');
+ t.after(()=>a.release(c));
+ const s=a.state(c);
+ assert.equal(s.value.autoFox,false);
+ const keys=['battlefield','arena','autoWar','autoCross','beastCapture','autoFox'];
+ for(const k of keys)s.value[k]=true;
+ a.state(c,s);
+ const b=a.bindings.get(c);
+ assert.equal(b.gvg.mode,'both');
+ a.reserveFox(b,true);
+ assert.throws(()=>a.reserveFox(b,true),/已启动/);
+ a.reserveCapture(b,true);
+ a.state(c,a.state(c));
+ const next=new Activities(file,()=>false);
+ next.bind(c,'one');
+ t.after(()=>next.release(c));
+ const saved=next.state(c);
+ for(const k of keys)assert.equal(saved.value[k],true);
+ assert.ok(saved.reserved&&saved.foxReserved);
+ now+=7*86400000;
+ assert.equal(next.state(c).foxReserved,false);
+ assert.ok(next.canFox(next.bindings.get(c),now));
+});
+test('fox-only schedule fires, and a reserved fox entry defers concurrent beast capture',async t=>{
+ const {watch}=require('../src/main/beast-schedule');
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-17T20:10:00+08:00'));
+ for(const beastCapture of [true,false]){
+   const jobs=[],calls=[];
+   const timer=t.mock.method(global,'setTimeout',fn=>jobs.push(fn));
+   const binding={token:'role',value:{autoFox:true,beastCapture,beastMode:'auto'},
+    capture:async(token,kind)=>{calls.push([token,kind]);return true;}};
+   watch(binding,()=>true);
+   await jobs.shift()();
+   assert.deepEqual(calls,[['role','fox']]);
+   assert.equal(jobs.length,1);
+   timer.mock.restore();
+ }
+});

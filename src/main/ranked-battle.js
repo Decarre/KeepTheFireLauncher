@@ -5,6 +5,7 @@ const COMPLETED='排位战次数已用完';
 const CUSTOM_COMPLETED='已完成指定场数的排位战';
 function flashCall(action,value,token){for(const movie of document.querySelectorAll('object,embed'))if(typeof movie.easyRankedBattle==='function'){try{return JSON.parse(movie.easyRankedBattle(action,value,token));}catch(_){}}return {status:'unsupported'};}
 class RankedBattle extends NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
  constructor(...args){super(...args);this.label='排位战';this.remaining=null;}
  state(){return {...super.state(),remaining:this.remaining};}
  async call(action,value=0){for(const contextId of this.contexts()){
@@ -26,7 +27,7 @@ class RankedBattle extends NinjaQuiz {
    const s=await this.call('state');if(!this.active || epoch!==this.epoch)return;
    if(s.status!=='ok' || s.failed)return this.stop(s.failed || s.message || '排位战状态不可用，已停止');this.completed=s.completed||0;
    if(this.clock.now()>this.deadline)return this.stop('排位战响应超时，已停止');
-   if(this.phase==='closing'){if(s.closed)return this.stop(this.finishReason);this.schedule();return;}
+   if(this.phase==='closing'){if(s.closed)return this.complete('success',this.finishReason);this.schedule();return;}
    if(this.phase==='battle'){if(!this.battleSeen && s.engaged){this.battleSeen=true;this.deadline=this.clock.now()+15*60000;}if(!s.busy && s.completed>this.beforeBattle)return this.refresh(epoch);this.schedule();return;}
    if(s.busy || !s.ready){this.schedule();return;}
    if(this.phase==='opening')return this.refresh(epoch);

@@ -8,5 +8,6 @@ const abc = path.join(__dirname, 'EasyGvg.abc');
 fs.rmSync(abc, {force:true});
 execFileSync('java', ['-jar', path.join(lib,'asc.jar'), '-AS3', '-import',
   path.join(lib,'aot/lib/builtin.abc'), '-import', 'Flash.as', 'EasyGvg.as'], {cwd:__dirname,stdio:'inherit'});
-fs.writeFileSync(path.join(__dirname,'../../app/src/main/gvg-bridge.json'),
+fs.writeFileSync(path.join(__dirname,'../../src/main/gvg-bridge.json'),
   JSON.stringify(fs.readFileSync(abc).toString('base64'))+'\n');
+fs.unlinkSync(abc);

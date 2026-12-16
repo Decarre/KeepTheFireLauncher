@@ -36,14 +36,23 @@ function readActivityCode(bytes) {
   return null;
 }
 
+let latest;
+function recentProfile(key){
+  if(key!=='d8e5cce121aa20c4e6086ee43ef9c24a9ce6c7b48522670c88fcdcfb048dc7f0')return null;
+  if(!latest){
+    const file=require('path').join(__dirname,'../flash/activity-1142.json.gz');
+    latest=JSON.parse(zlib.gunzipSync(require('fs').readFileSync(file)));
+  }
+  return latest[key];
+}
 function patchActivityCode(bytes, features) {
-  const profiles = require('../flash/activity-code-patches.json');
   const movie = readActivityCode(bytes);
   if (!movie || movie.code.length !== 1) return null;
   const [original] = movie.code;
-  const profile = profiles[hash(original.data)];
+  const key=hash(original.data);
+  const profile = recentProfile(key)||require('../flash/activity-code-patches.json')[key];
   if (!profile || profile.symbols !== movie.symbols) return null;
-  const variant = profile.variants[features];
+  const variant=profile.variants[features];
   if (!variant) return null;
   const [expected, edits, helpers] = variant;
   const parts = [];

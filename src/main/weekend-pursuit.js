@@ -11,6 +11,7 @@ function atHome(state) {
 }
 
 class WeekendPursuit extends Wanted {
+  complete(code,message){this.outcome=code;return this.stop(message);}
   constructor(...args) {
     super(...args);
     this.label = '周末追击任务';
@@ -26,11 +27,11 @@ class WeekendPursuit extends Wanted {
     try {
       const state = await this.call('state');
       if (!this.active || epoch !== this.epoch) return;
-      if (state.activity === 'closed') return this.stop(CLOSED);
+      if (state.activity === 'closed') return this.complete('skipped',CLOSED);
       if (this.phase === 'initial' && state.activity === 'error') {
         // Some servers return no usable activity info during the workweek.
         const day = new Date(this.clock.now() + 8 * 3600000).getUTCDay();
-        if (day >= 1 && day <= 5) return this.stop(CLOSED);
+        if (day >= 1 && day <= 5) return this.complete('skipped',CLOSED);
       }
       if (this.clock.now() > this.deadline) {
         if (this.phase === 'travel') {
@@ -54,7 +55,7 @@ class WeekendPursuit extends Wanted {
       }
       this.remaining = state.remaining;
       if (this.phase === 'finishHome') {
-        return atHome(state) ? this.stop(COMPLETED) : this.schedule();
+        return atHome(state) ? this.complete('success',COMPLETED) : this.schedule();
       }
       if (this.phase === 'travel' && state.engaged && !this.battleSeen) {
         this.battleSeen = true;
@@ -99,7 +100,7 @@ class WeekendPursuit extends Wanted {
       }
       const active = state.tasks.find(task => task.state === 'active');
       if (!active && state.remaining === 0) {
-        if (atHome(state)) return this.stop(ALREADY_HOME);
+        if (atHome(state)) return this.complete('success',ALREADY_HOME);
         if (state.scene === HOME_SCENE) return this.schedule();
         return this.request('home', 'finishHome', '正在返回木叶村', epoch);
       }

@@ -1,6 +1,38 @@
 'use strict';
 (function () {
   const descriptions = {
+    ninjaPins:['忍者置顶','在忍者列表中优先显示你置顶的忍者。置顶记录保存在本机。修改此开关后，请刷新已经打开的游戏标签。'],
+    startupTarget:['默认启动','下次打开续火时，自动启动所选角色或分组。需要本机已保存且有效的登录状态。选择“不自动启动”可直接进入启动器。'],
+    performanceMode:['多开模式','性能模式保持原帧率设置。均衡模式让空闲后台标签回到游戏原帧率，挂机模式将目标降至 15 FPS。任务执行时保留原设置。'],
+    customRenderDensity:['锁定倍率','填写 0.4 到 1 之间的渲染倍率。降低倍率可以减少画面渲染开销，也会降低清晰度。'],
+    animationMode:['战斗动画优化','智能修复按当前阵容预读特效。完整缓存还会使用本机磁盘保存资源。关闭后使用游戏原有加载方式。'],
+    animationHealthMS:['特效检查间隔','设置检查资源是否就绪的间隔。缩短间隔能更快发现缺失资源，也会增加检查次数。'],
+    animationRetries:['预读失败重试','限制预读失败后追加尝试的次数。按 2 秒、10 秒、30 秒依次等待。'],
+    animationEffects:['包含技能特效','完整缓存模式下同时准备技能特效资源，可能增加网络和磁盘使用量。'],
+    animationShared:['包含公共战斗资源','完整缓存模式下同时准备不同战斗共用的资源。'],
+    animationPreload:['异步预加载','提前将已缓存的动画读入内存，减少播放时的磁盘读取。'],
+    animMB:['磁盘上限','设置完整战斗动画缓存可使用的磁盘空间，单位为 MB。修改后点击保存。'],
+    animationMemoryMB:['预读内存上限','限制已预读动画占用的缓存空间。系统内存紧张时，续火会降低实际使用上限。'],
+    animationPriority:['准备顺序','多个资源待下载时，选择先准备角色动作、技能特效或较小文件。'],
+    animationScanMS:['阵容检测间隔','控制检查阵容变化的频率。缩短间隔能更快适应换阵。'],
+    animationIntervalMS:['文件下载间隔','设置前后两次动画资源下载的等待时间。增大间隔可以减少连续下载对游戏网络的影响。'],
+    limitChoice:['自动缓存上限','设置自动缓存奥义视频的磁盘空间上限。手动导入的视频单独管理。'],
+    limitInput:['自定义容量','以 MB 为单位设置奥义视频缓存容量，填写后点击保存。'],
+    syncRole:['当前角色','选择要查看同步状态、处理冲突或恢复备份的角色。自动同步按账号和区服匹配所有已保存角色。'],
+    davURL:['云盘目录','填写支持 HTTPS 的 WebDAV 目录地址。坚果云可使用默认目录，请勿在网址中附带密码。'],
+    davUser:['云盘账号','填写 WebDAV 服务的用户名。坚果云使用注册邮箱。'],
+    davPass:['应用密码','同一账号和目录可留空复用已保存的密码。首次连接请使用云盘为续火生成的应用密码，勿填登录密码。各设备共用同一个应用密码来加密和解密配置。更换后，新密码无法解密原文件。'],
+    pairCode:['配对口令','在已连接设备上导出配对文件，这里填写导出时显示的口令，然后选择对应的文件。'],
+    planCopies:['备份时间','选择当前角色的日常和限时配置快照。恢复时会暂停自动同步。'],
+    snapshotList:['本机数据备份','选择本机加密备份的时间，再勾选需要恢复的项目。仅恢复备份中存在的数据。'],
+    'restore-preferences':['偏好与快捷键','恢复主题、显示、性能、快捷键和默认启动目标等偏好设置。'],
+    'restore-tasks':['日常、限时与进度','恢复多个角色的日常队列、限时开关、共享模板和执行进度。游戏内次数不会因恢复备份而重置。'],
+    'restore-roles':['账号与登录凭证','恢复本机加密的账号库及对应密钥，替换当前账号列表。已失效的登录凭证仍需重新登录。'],
+    'restore-pins':['忍者置顶','恢复本机各角色的置顶记录，覆盖备份之后的置顶修改。'],
+    'restore-shop':['商店与药水','恢复商店购买方案和商人体力药水偏好。恢复后请核对自动购买设置。'],
+    'restore-scripts':['录制脚本','恢复鼠标记忆录制的操作脚本。战斗录像文件不受影响。'],
+    'restore-quiz':['喵问答学习记录','恢复本机积累的题目和答案记录。'],
+
     speedMode: ['变速设置', '默认按标签页单独控制。倍率菜单和空格切换只调整当前标签，新标签默认 1 倍。选择统一控制后，倍率调整会应用到全部游戏标签。切换控制方式时，所有标签先还原为 1 倍，所选方式会保存。'],
     followSystem: ['主题跟随系统', '默认开启。系统使用深色模式时切换暗色，系统使用浅色模式时切换浅色。开启后不能手动选择主题；关闭后可自行选择。'],
     theme: ['外观模式', '仅提供浅色（白）与暗色。先关闭“主题跟随系统”才能手动选择，立即应用于首页和游戏工具栏。'],
@@ -74,24 +106,30 @@
     element.setAttribute('aria-label', (title || descriptions[key] && descriptions[key][0] || '') + '说明');
     element.onclick = event => { event.preventDefault(); event.stopPropagation(); info(key, title); }; return element;
   }
-  window.EasyHelp = { show, info, button };
+  // Setting IDs are the keys of the help registry. New panels can call mountRows after rendering.
+  function mountRows(root){
+    for(const input of root.querySelectorAll('.settings-panel label input, .settings-panel label select')){
+      const key=input.id,label=input.closest('label');
+      if(!descriptions[key]||key==='speedToggleRate'||input.closest('.setting-controls'))continue;
+      const controls=document.createElement('span');
+      controls.className='setting-controls';
+      label.htmlFor=key;
+      label.classList.add('setting-row',input.type==='checkbox'?'setting-switch':'setting-field');
+      controls.append(button(key),input);
+      const caption=document.createElement('span');
+      caption.className='setting-caption';
+      caption.append(...label.childNodes);
+      label.append(caption,controls);
+    }
+  }
+  window.EasyHelp = { show, info, button, mountRows };
   document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('settingsDialog');
     document.getElementById('dialogAccept').onclick = () => dialog.close('accept');
     document.getElementById('dialogCancel').onclick = () => dialog.close('cancel');
     document.getElementById('dialogClose').onclick = () => dialog.close('cancel');
     dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close('cancel'); } });
-    for (const [key] of Object.entries(descriptions)) {
-      const input = document.getElementById(key); if (!input || key === 'speedToggleRate') continue;
-      const label = input.closest('label'); if (!label) continue;
-      const controls = document.createElement('span'); controls.className = 'setting-controls';
-      controls.append(button(key), input);
-      if (key === 'speedToggleRate') {
-        controls.classList.add('shortcut-control');
-        const spacer = document.createElement('span'); spacer.className = 'shortcut-clear-spacer'; spacer.setAttribute('aria-hidden', 'true'); controls.append(spacer);
-      }
-      label.append(controls);
-    }
+    mountRows(document);
     document.getElementById('localInfo').append(button('local'));
   });
 })();

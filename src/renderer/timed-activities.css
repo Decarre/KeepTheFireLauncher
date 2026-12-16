@@ -26,6 +26,21 @@
 .timed-options button{justify-self:start}
 .timed-save{position:sticky;bottom:0;background:var(--bg1);padding:14px 24px;border-top:1px solid var(--border)}
 .ktf-timed .timed-save button[type=submit]{color:white;background:var(--accent);border-color:var(--accent);white-space:nowrap}
-.timed-notice{position:fixed;z-index:2500;top:48px;left:50%;transform:translateX(-50%);max-width:90%;display:flex;align-items:center;gap:14px;background:var(--bg1);color:var(--text);padding:10px 14px;border:1px solid var(--border);border-radius:10px;box-shadow:0 5px 24px #0002}
-.timed-notice button{white-space:nowrap}
+.timed-notice{display:flex;align-items:center;gap:6px;min-width:62px;max-width:46%;height:28px;color:var(--text);font-size:12px;-webkit-app-region:no-drag}
+.timed-notice + .ttl{display:none}
+.timed-notice span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timed-notice button{flex:none;white-space:nowrap;padding:3px 6px;border-radius:6px;line-height:16px}
+.timed-notice button:hover{background:var(--btnHover)}
 @media(max-width:640px){.timed-row summary{grid-template-columns:12px 1fr 1fr;padding:12px 14px}.timed-row summary span{grid-area:2 / 2 / auto / 4}.timed-row summary small{grid-area:1 / 3}.timed-options{padding:0 14px 14px}}
+
+.timed-history{margin:6px 24px 16px;color:var(--sub);font-size:13px}
+.timed-history summary{cursor:pointer;color:var(--accent);padding:8px 0}
+.timed-history div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;max-height:180px;overflow:auto;font-variant-numeric:tabular-nums}
+
+.timed-week{padding:10px 24px;border-bottom:1px solid var(--border);font-size:13px}
+.timed-week summary{cursor:pointer;color:var(--accent)}
+.timed-week>div{overflow-x:auto;margin:10px 0}
+.timed-week table{border-collapse:collapse;width:100%;min-width:654px;font-size:12px;line-height:1.65}
+.timed-week th,.timed-week td{border:1px solid var(--border);text-align:center;white-space:nowrap;padding:5px 3px}
+.timed-week th{background:var(--bg2);font-weight:500}
+.timed-week td.today,.timed-week th.today{background:rgba(48,145,245,.12);color:var(--accent);font-weight:600}

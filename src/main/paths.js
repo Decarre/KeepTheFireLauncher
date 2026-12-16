@@ -2,6 +2,18 @@
 const fs = require('fs');
 const path = require('path');
 
+// Capture Windows profile paths before Electron redirects them for the game.
+// Never change the launcher process environment back while a game is running.
+const userFolders = Object.freeze({ APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA });
+function helperEnvironment() {
+  const env = { ...process.env };
+  for (const [key, value] of Object.entries(userFolders)) {
+    if (value) env[key] = value;
+    else delete env[key];
+  }
+  return env;
+}
+
 function resolvePaths(base) {
   const root = path.join(path.resolve(base), 'data');
   return Object.freeze({ root, profile: path.join(root, 'profile'), cache: path.join(root, 'cache'),
@@ -33,4 +45,4 @@ function initializePaths(app, base) {
   // Chromium subprocesses also inherit the private temporary directory.
   return paths;
 }
-module.exports = { resolvePaths, initializePaths };
+module.exports = { resolvePaths, initializePaths, helperEnvironment };

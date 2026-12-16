@@ -2,14 +2,14 @@
 window.EasyDailyPanel=(()=>{
  const catalog=window.EasyDailyTasks;
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const resultLabels={running:'运行中',success:'已完成',skipped:'已跳过',error:'已中止',stopped:'已停止'};
+ const resultLabels={running:'运行中',success:'已完成',skipped:'已跳过',error:'已中止',stopped:'已停止',interrupted:'待核对'};
  const timeFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
  let closeCurrent=null;
  function open({guestId,invoke,restoreFocus}){
   if(closeCurrent)closeCurrent();
   const overlay=document.createElement('div');overlay.className='daily-overlay';
   overlay.innerHTML=`<section class="daily-page" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
-   <header class="daily-header"><div><h2 id="dailyTitle">自动日常</h2><p>当前标签页的任务队列，按顺序执行</p></div><button type="button" class="daily-close" aria-label="关闭自动日常">×</button></header>
+   <header class="daily-header"><div><h2 id="dailyTitle">自动日常</h2><p>关闭面板不会停止队列。继续未完成会跳过本配置今日成功项（北京时间）。</p></div><button type="button" class="daily-close" aria-label="关闭自动日常">×</button></header>
    <div class="daily-workspace">
     <section class="daily-plan" aria-label="执行计划">
      <div class="daily-configurations">
@@ -31,7 +31,14 @@ window.EasyDailyPanel=(()=>{
      <div class="daily-feed" role="log" aria-live="polite" aria-label="运行动态"></div>
     </aside>
    </div>
-   <footer class="daily-footer">仅操作打开页面时选中的标签页。关闭页面不会停止队列。运行期间无法切换或编辑配置。</footer>
+   <footer class="daily-footer daily-tools">
+    <div><button type="button" class="daily-template">保存为模板</button>
+    <select class="daily-templates" aria-label="本机共享模板"></select>
+    <button type="button" class="daily-import">导入为新配置</button>
+    <button type="button" class="daily-forget">删除模板</button></div>
+    <div><button type="button" class="daily-resume" title="跳过此配置今天成功的任务">继续未完成</button>
+    <button type="button" class="daily-retry">仅重试失败项</button></div>
+   </footer>
   </section>`;
   const query=s=>overlay.querySelector(s),list=query('.daily-list'),shelf=query('.daily-shelf');
   const shelfCards=query('.daily-shelf-cards'),error=query('.daily-error'),feed=query('.daily-feed');
@@ -43,6 +50,18 @@ window.EasyDailyPanel=(()=>{
    const items=state?.items || [],disabled=locked();
    const canEdit=!!state?.configurationId && !disabled;
    renderConfigurations(disabled);
+   const picker=query('.daily-templates'),templates=state?.templates||[],key=JSON.stringify(templates);
+   if(picker.dataset.key!==key){
+    const old=picker.value;picker.dataset.key=key;picker.textContent='';
+    templates.forEach((t,i)=>picker.add(new Option((i+1)+' · '+t.name,t.id)));
+    if(!templates.length)picker.add(new Option('暂无共享模板',''));
+    if(templates.some(t=>t.id===old))picker.value=old;
+   }
+   picker.disabled=!canEdit||!templates.length;
+   query('.daily-template').disabled=!canEdit||!items.length;
+   query('.daily-import').disabled=query('.daily-forget').disabled=picker.disabled;
+   query('.daily-retry').disabled=!canEdit||!items.some(i=>i.enabled&&state.results[i.type]==='error');
+   query('.daily-resume').disabled=!canEdit||!items.some(i=>i.enabled&&state.results[i.type])||!items.some(i=>i.enabled&&state.results[i.type]!=='success');
    query('.daily-trust').checked=!!state?.trustAfter;query('.daily-trust').disabled=!canEdit;
    query('.daily-plan-count').textContent=items.length+' 项';
    const add=query('.daily-add-toggle');add.disabled=!canEdit;
@@ -137,6 +156,7 @@ window.EasyDailyPanel=(()=>{
    if(closed || pending || !guestId)return;
    const focusKey=document.activeElement?.getAttribute('data-focus');
    request++;pending=true;showError('');render();
+   if(payload)payload.revision=state?.revision;
    try{const next=await invoke('daily-queue',action,guestId,payload);if(!closed)apply(next);}
    catch(e){if(!closed)showError(e.message || '操作失败，请重试');}
    finally{
@@ -253,6 +273,13 @@ window.EasyDailyPanel=(()=>{
   });
   overlay.addEventListener('dragend',()=>{dragType=null;});
   query('.daily-add-toggle').onclick=()=>{if(!locked()){shelfOpen=!shelfOpen;render();}};
+  query('.daily-template').onclick=()=>configure('template');
+  query('.daily-import').onclick=()=>configure('import',query('.daily-templates').value);
+  query('.daily-forget').onclick=()=>{
+   const picker=query('.daily-templates');
+   if(window.confirm('删除共享模板「'+picker.selectedOptions[0].text+'」？已导入的配置不受影响。'))configure('forget',picker.value);
+  };
+  for(const mode of ['retry','resume'])query('.daily-'+mode).onclick=()=>command(mode,{expectedId:state?.configurationId});
   query('.daily-config-create').onclick=()=>configure('create');
   query('.daily-config-rename').onclick=event=>editConfiguration('rename',event.currentTarget);
   query('.daily-config-delete').onclick=event=>editConfiguration('delete',event.currentTarget);

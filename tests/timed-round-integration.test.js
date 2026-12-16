@@ -34,3 +34,22 @@ test('navigation cancels an outstanding check and prevents late entry', async ()
   assert.equal(rounds.jobs.size, 0);
   assert.equal(guest.listenerCount('destroyed'), 0);
 });
+
+test('activity uses Flash controls without screen capture, zoom, or mouse simulation',async()=>{
+  const f=fixture(()=>replies.shift());
+  const map='live:42:0:0:0';
+  const replies=['inside:42',map,map,'map0',map,'map0'];
+  assert.match(await f.start(),/剩余攻击次数为 0/);
+  assert.equal(f.calls.filter(s=>s.includes('"control",42')).length,2);
+  assert.ok(!f.calls.some(s=>s.includes('"press"')));
+});
+
+test('native state blocks replays, mismatched scenes and malformed flags before any click',async()=>{
+ for(const raw of ['replay','live:43:0:0:0','live:42:1:1:0','live:42:1:2:7']){
+  const replies=['inside:42',raw];
+  const f=fixture(()=>replies.shift());
+  await assert.rejects(f.start(),/录像|活动地图/);
+  assert.equal(f.calls.length,2);
+  assert.ok(f.calls[1].includes('"snapshot"'));
+ }
+});

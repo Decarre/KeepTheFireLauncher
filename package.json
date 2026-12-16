@@ -1,6 +1,6 @@
 {
   "name": "easylauncher",
-  "version": "1.4.5",
+  "version": "1.6.1",
   "description": "EasyLauncher desktop game launcher",
   "main": "main.js",
   "scripts": {
@@ -92,6 +92,7 @@
           "easy-clock.dll",
           "easy-clockctl.exe",
           "easy-dpapi.exe",
+          "hyol-addon.exe",
           "easy-flash-shell.exe",
           "easy-audio-volume.exe",
           "MinHook-LICENSE.txt"

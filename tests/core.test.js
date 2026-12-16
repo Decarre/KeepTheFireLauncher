@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const originalUserProfile={APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA};
 const { resolvePaths, initializePaths } = require('../src/main/paths');
 const { Settings } = require('../src/main/settings');
 const { Vault, protectWindows } = require('../src/main/vault');
@@ -189,4 +190,19 @@ test('default startup is opt-in and preserves a selected target on restart', t =
   assert.equal(new Settings(file).get('startupTarget'), 'account:legacy-card');
   settings.set('startupTarget', '');
   assert.equal(new Settings(file).get('startupTarget'), '');
+});
+
+test('HYOL uses the original Windows profile while the game retains its isolated folders',t=>{
+ const {helperEnvironment}=require('../src/main/paths');
+ const previous={APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA};
+ t.after(()=>{for(const [k,v] of Object.entries(previous))if(v===undefined)delete process.env[k];else process.env[k]=v;});
+ const isolated=resolvePaths(fixture(t));
+ process.env.APPDATA=isolated.roaming;
+ process.env.LOCALAPPDATA=isolated.local;
+ const env=helperEnvironment();
+ assert.equal(env.APPDATA,originalUserProfile.APPDATA);
+ assert.equal(env.LOCALAPPDATA,originalUserProfile.LOCALAPPDATA);
+ assert.equal(process.env.APPDATA,isolated.roaming);
+ assert.equal(process.env.LOCALAPPDATA,isolated.local);
+ assert.notEqual(env,process.env);
 });

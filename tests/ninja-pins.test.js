@@ -78,6 +78,13 @@ test('pin messages are bound to the authenticated game frame', async (t) => {
   assert.equal(frames.get(2).window.easySetNinjaPin, undefined);
   assert.equal(frames.get(1).window.easySetNinjaPin(0, 11, true), true);
   assert.deepEqual(store.read('12345678:88'), { 0: [11] });
+  const oldPin = frames.get(1).window.easySetNinjaPin;
+  frames.get(2).location.href=frames.get(1).location.href;
+  await bridge.bind(store,'87654321','88',frames.keys());
+  oldPin(0,55,true);
+  assert.deepEqual(store.read('87654321:88'),{});
+  frames.get(1).window.easySetNinjaPin(0,99,true);
+  assert.deepEqual(Array.from(frames.get(2).window.easyReadNinjaPins(0)),[99]);
   bridge.onMessage('Runtime.executionContextDestroyed', { executionContextId: 1 });
   frames.get(1).window.easySetNinjaPin(0, 24, true);
   assert.deepEqual(store.read('12345678:88'), { 0: [11] });

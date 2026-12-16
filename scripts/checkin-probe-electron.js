@@ -1,72 +1,69 @@
 'use strict';
 const {app,BrowserWindow,ipcMain}=require('electron');
-const assert=require('assert'),path=require('path'),fs=require('fs');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'.cache/checkin-probe');
-fs.mkdirSync(out,{recursive:true});
-app.setPath('userData',out);
-const resources=path.join(root,'dist/checkin-solo/win-unpacked/resources');
-const src=path.join(resources,'app.asar/src');
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let reports=0,launches=0;
-const demo=fs.mkdtempSync(path.join(out,'example-'));
-const checkin=require(path.join(src,'main/checkin'))(demo,()=>({
- async chooseRole(){return {area:'测试区',zone:'9',roleId:'33',name:'测试角色'};},
- async matchesAccount(){return true;},
- async load(){},close(){},async login(){return {name:'测试账号',balance:35};},
- async profile(){return this.login();},async calendar(){return {signed:true,days:7,today:new Date(Date.now()+28800000).toISOString().slice(0,10),next:{day:10,amount:20}};}
-}),async()=>false);
-ipcMain.handle('checkin',async(e,action,id)=>{
- if(action==='report')reports++;else launches++;
- return checkin(action,null,id);
+const fs=require('fs'), path=require('path'), assert=require('assert');
+const profile=fs.mkdtempSync(path.join(app.getPath('temp'),'hyol-ui-'));
+app.setPath('userData',profile);
+const src=path.resolve(process.argv[2]||'.','src');
+const wait=n=>new Promise(resolve=>setTimeout(resolve,n));
+const calls=[];
+let simulateFailure=false;
+const live=process.env.HYOL_PROBE_ROOT;
+const addonLive=live && require(path.join(src,'main/hyol-addon')).createAddon(
+  path.join(live,'resources/native/hyol-addon.exe'),live,{});
+ipcMain.handle('checkin',async(e,a,input)=>{
+  calls.push([a,input]);
+  if(a==='open' && simulateFailure){await wait(250);return {error:'failed'};}
+  if(a==='open' && addonLive){
+    const t=Date.now(),result=await addonLive('open');
+    console.log('live launch',result,Date.now()-t);
+    return result;
+  }
+  return {version:'2.2.0',opened:true,same:true};
 });
+app.on('window-all-closed',()=>{});
 app.whenReady().then(async()=>{
- const win=new BrowserWindow({width:1180,height:800,show:false,webPreferences:{preload:path.join(src,'preload/bridge.js'),contextIsolation:true,nodeIntegration:false,offscreen:true,backgroundThrottling:false}});
- win.webContents.on('console-message',(_e,level,msg)=>{if(level>=2) console.error(msg);});
- await win.loadFile(path.join(src,'renderer/game.html'));
- const run=s=>win.webContents.executeJavaScript(s);
- const click=s=>run('document.querySelector('+JSON.stringify(s)+').click()');
- await run('document.getElementById("btn-daily").hidden=false');
- await click('#btn-checkin');
- const ready=async()=>{
-  for(let i=0;i<80 && !await run('!!document.querySelector(".ci-switch")');i++)await wait(60);
-  assert.strictEqual(await run('document.querySelectorAll(".ci-switch").length'),4);
- };
- await wait(200);
- assert.equal(await run('document.querySelectorAll(".ci-switch").length'),0);
- await click('.ci-open');await ready();
- assert.ok(await run('document.querySelector(".ci-log").clientHeight>100'));
- await wait(650);
- assert.ok(await run('document.querySelector(".ci-tasks").innerText.includes("再签 3 天")'));
- fs.writeFileSync(path.join(out,'native-panel.png'),(await win.webContents.capturePage()).resize({width:940}).toPNG());
- for(let i=0;i<5;i++) {
-   for(let k=0;k<8;k++){
-     for(const tab of ['history','stats','run'])await click('[data-page='+tab+']');
-     await click('[data-page=stats]');await click('[data-page=history]');await click('[data-page=run]');
-   }
-   await click('.ci .daily-close');await click('#btn-checkin');
-   await ready();
-   assert.equal(win.getBrowserViews().length,0);
- }
- assert.equal(launches,1);
- for(let i=0;i<4;i++){await run('document.querySelectorAll(".ci-switch")['+i+'].click()');await wait(90);}
- await click('.ci-run');await wait(100);
- assert.equal(await run('document.querySelector(".ci-exchange").textContent'),'绑定角色');
- await click('.ci-exchange');await wait(250);
- assert.equal(await run('document.querySelector(".ci-exchange").textContent'),'抽完 3 次');
- assert.ok(await run('document.querySelector(".ci-notice").innerText.includes("未扣聚豆")'));
- fs.writeFileSync(path.join(out,'after-role.png'),(await win.webContents.capturePage()).resize({width:940}).toPNG());
- assert.equal(launches,7);
- await run('document.querySelector(".ci").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
- assert.ok(await run('!document.querySelector(".ci") && document.activeElement.id==="btn-checkin"'));
- const live=require(path.join(src,'main/checkin-session')).createSession(win,'d0000000000000000',{temporary:true,probe:true});
- try {
-   await live.load();
-   assert.equal((await live.calendar('query')).error,'login');
-   assert.equal((await live.catalog()).cost,10);
-   assert.ok((await live.login()).authorization);
-   console.log('QQ authorization and catalog loaded');
- } finally {live.close();}
- console.log('CHECKIN PASS',reports,launches);app.exit(0);
-}).catch(e=>{console.error(e);app.exit(1);});
-setTimeout(()=>app.exit(2),65000);
-
+  if(process.argv[3]){
+    const {createAddon}=require(path.join(src,'main/hyol-addon'));
+    const temp=fs.mkdtempSync(path.resolve('.cache','check-update-'));
+    const addon=createAddon(path.resolve('resources/native/hyol-addon.exe'),temp,{showMessageBox:async()=>({response:1})});
+    const result=await addon('update',{isDestroyed:()=>false},process.argv[3]);
+    console.log(result);
+    assert(result.updated);
+    const file=path.join(temp,'addons/hyolhelper-desktop/hyolhelper-desktop.exe');
+    console.log(require('crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'));
+    fs.unlinkSync(file);
+  }
+  for(const [page,id,width] of [['launcher','openHyol',410],['game','btn-checkin',1100]]){
+    const win=new BrowserWindow({show:false,width,height:550,webPreferences:{
+      preload:path.join(src,'preload/bridge.js'),contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
+    await win.loadFile(path.join(src,'renderer',page+'.html'));
+    const run=s=>win.webContents.executeJavaScript(s);
+    await run('document.getElementById("'+id+'").click()');
+    await wait(200);
+    if(page==='game'){
+      if(live)await wait(11500);
+      assert.equal(calls.at ? calls.at(-1)[0] : calls[calls.length-1][0],'open');
+      assert(await run('!document.querySelector("dialog.hyol")'));
+      assert(await run('!document.querySelector(".hyol-status")'));
+      simulateFailure=true;
+      const before=calls.length;
+      await run('document.querySelector("#btn-checkin").click();document.querySelector("#btn-checkin").click()');
+      await wait(550);
+      assert.equal(calls.length,before+1);
+      assert(await run('!document.querySelector("dialog.hyol") && !!document.querySelector(".hyol-status")'));
+      await run('document.querySelector("#btn-checkin").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))');
+    }
+    await wait(250);
+    const metrics=await run('(()=>{const d=document.querySelector("dialog.hyol"),b=d.getBoundingClientRect();return [d.open,b.top,b.bottom,innerHeight,d.scrollWidth<=d.clientWidth]})()');
+    console.log(page,metrics);
+    assert(metrics[0] && metrics[1]>=0 && metrics[2]<=metrics[3] && metrics[4]);
+    await run(String.raw`(()=>{const e=new Event("drop",{bubbles:true,cancelable:true});Object.defineProperty(e,"dataTransfer",{value:{files:[{path:"D:\\setup.exe"}]}});document.querySelector(".hy-drop").dispatchEvent(e)})()`);
+    await wait(150);
+    assert.deepStrictEqual(calls[calls.length-1],['update','D:\\setup.exe']);
+    await run('document.querySelector(".hy-head button").click()');
+    assert(await run('!document.querySelector("dialog.hyol")'));
+    win.destroy();
+  }
+  console.log('PASS');
+  app.exit(0);
+}).catch(err=>{console.error(err);app.exit(1);});

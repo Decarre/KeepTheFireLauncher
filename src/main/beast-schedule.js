@@ -22,22 +22,32 @@ function due(value,now){
  return value.beastMode==='auto'||(value.captureDays.includes(bj.getUTCDay())&&time>=value.captureTime);
 }
 
+function foxDue(value,now){
+ const bj=new Date(now+28800000);
+ return value.autoFox===true && bj.getUTCDay()===4 && bj.getUTCHours()===20 && bj.getUTCMinutes()>=10;
+}
+
 // One timer per bound character. Re-arm only after the previous check settles.
 function watch(binding,current){
+ const {setTimeout,clearTimeout}=binding.clock||global;
  clearTimeout(binding.captureTimer);
- if(!binding.capture||!binding.value.beastCapture)return;
+ if(!binding.capture||!(binding.value.beastCapture||binding.value.autoFox))return;
  const token=binding.token;
  const valid=()=>current()&&token===binding.token;
  const tick=async()=>{
   if(!valid())return;
   try{
-   if(due(binding.value,Date.now()))await binding.capture(token);
+   binding.retrySoon=false;
+   const now=Date.now();
+   const fox=foxDue(binding.value,now);
+   if(fox && await binding.capture(token,'fox'))return;
+   if(valid()&&due(binding.value,Date.now()))await binding.capture(token,'beast');
   }catch(error){
    if(valid())binding.captureStatus=error.message;
   }finally{
-   if(valid())binding.captureTimer=setTimeout(tick,60000);
+   if(valid())binding.captureTimer=setTimeout(tick,binding.retrySoon?3000:60000);
   }
  };
  binding.captureTimer=setTimeout(tick,5000);
 }
-module.exports={schedule,due,watch};
+module.exports={schedule,due,foxDue,watch};

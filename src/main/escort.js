@@ -21,6 +21,7 @@ function flashCall(action, payload, token) {
 }
 
 class Escort extends NinjaQuiz {
+  complete(code,message){this.outcome=code;return this.stop(message);}
   constructor(...args) {
     super(...args);
     this.label = '押镖';
@@ -87,7 +88,7 @@ class Escort extends NinjaQuiz {
   }
 
   finish(state, epoch) {
-    if (state.village && state.walkable) return this.stop(COMPLETED);
+    if (state.village && state.walkable) return this.complete('success',COMPLETED);
     return this.request('home', 'home', '押镖已完成，正在返回木叶村', epoch);
   }
 
@@ -128,7 +129,7 @@ class Escort extends NinjaQuiz {
       const current = state.tasks.find(task => task.id === this.taskId);
       const ongoing = state.tasks.find(task => task.state === RECEIVED || task.state === REWARDABLE);
       if (this.phase === 'home') {
-        if (state.village && state.walkable) return await this.stop(COMPLETED);
+        if (state.village && state.walkable) return await this.complete('success',COMPLETED);
         if (state.command === 'failed') return await this.stop('返回木叶村失败，已停止');
         return this.schedule();
       }
@@ -192,7 +193,7 @@ class Escort extends NinjaQuiz {
         this.retried = false;
         return await this.navigate(ongoing, epoch);
       }
-      if (!state.open) return this.completed ? await this.finish(state, epoch) : await this.stop(CLOSED);
+      if (!state.open) return this.completed ? await this.finish(state, epoch) : await this.complete('skipped',CLOSED);
       if (state.remaining <= 0 || (state.free <= 0 && this.options.afterFree === 'stop')) return await this.finish(state, epoch);
       if (!state.inGuild) return await this.request('enterGuild', 'enteringGuild', '正在进入组织基地接镖', epoch);
       if (!state.panelOpen) return await this.request('openPanel', 'opening', '正在打开押镖面板', epoch, PANEL_TIMEOUT);

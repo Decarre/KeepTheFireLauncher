@@ -55,7 +55,7 @@
     const checkinButton = document.getElementById('btn-checkin');
     checkinButton.onclick = () => {
       closeMoreMenu(); closeSpeedMenu();
-      window.KtfCheckin.open(checkinButton, (action, account) => window.easyIPC.invoke('checkin', action, account));
+      window.KtfCheckin.open(checkinButton);
     };
     const btnDaily = document.getElementById('btn-daily');
     const btnMapPlayers = document.getElementById('btn-map-players');

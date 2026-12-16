@@ -18,10 +18,13 @@ try {
     const { Settings } = require('./src/main/settings');
     const { configureRuntime } = require('./src/main/game-runtime');
     const usageNotice = require('./src/main/usage-notice');
+    const resource = (...parts) => path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'resources'), ...parts);
+    const backups=new (require('./src/main/local-backups').LocalBackups)(paths.root,
+      (data,decrypt)=>require('./src/main/vault').protectWindows(data,decrypt,resource('native','easy-dpapi.exe')));
+    backups.startup(require('./package.json').version);
     const settings = new Settings(paths.settings);
     const easyplusplus = require('./src/main/easyplusplus-launch');
     if (easyplusplus.request(process.argv)) easyplusplus.configure(settings);
-    const resource = (...parts) => path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'resources'), ...parts);
     configureRuntime(app, settings, resource);
     // The notice is the only window until the user accepts.
     const keepAlive = () => {};
@@ -39,7 +42,7 @@ try {
         app.quit();
         return;
       }
-      require('./src/main/application').start({ app, paths, settings, resource });
+      require('./src/main/application').start({ app, paths, settings, resource, backups });
     }).catch(error => {
       dialog.showErrorBox(app.getName() + ' 无法启动', error.message);
       app.exit(1);
