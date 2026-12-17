@@ -11,6 +11,10 @@ package easy.runtime {
             "flash.net:URLLoader": "GameURLLoader",
             "flash.net:Socket": "GameSocket",
             "flash.system:Security": "GameSecurity",
+            "flash.utils:setTimeout": "gameSetTimeout",
+            "flash.utils:clearTimeout": "gameClearTimeout",
+            "flash.utils:setInterval": "gameSetInterval",
+            "flash.utils:clearInterval": "gameClearInterval",
             "flash.net:sendToURL": "sendGameRequest"
         };
         private static const MAX_BYTES:uint = 64 * 1024 * 1024;

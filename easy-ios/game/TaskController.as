@@ -70,8 +70,8 @@ package {
                     return;
                 }
                 if (request.kind === "Display") {
-                    configure(request.args[0]);
-                    report({id:request.id, result:{status:"ok"}});
+                    const actual:Object = configure(request.args[0]);
+                    report({id:request.id, result:{status:"ok",actual:actual}});
                     return;
                 }
                 if (request.kind === "Players") {

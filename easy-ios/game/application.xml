@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <application xmlns="http://ns.adobe.com/air/application/51.1">
   <id>local.keepthefire.easyios.game</id>
-  <versionNumber>0.3.16</versionNumber>
+  <versionNumber>0.3.17</versionNumber>
   <filename>KeepTheFireLauncher</filename>
   <name>续火</name>
   <initialWindow>

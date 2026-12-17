@@ -252,3 +252,46 @@ html { -webkit-text-size-adjust:100%; }
 #shopItems input { min-width:0; }
 #shopResult { white-space:pre-line; }
 #merchantLog { max-height:160px; overflow:auto; }
+
+/* Shared touch controls, for both the home page and the in-game drawer. */
+#preferences { max-width:800px; padding-bottom:env(safe-area-inset-bottom); }
+#preferences>.heading { position:sticky;top:0;background:var(--bg);padding:6px 0;margin:0;z-index:4; }
+#prefRole,#preferences small,#displaySettings small { color:var(--muted);line-height:1.55; }
+#displaySettings { display:block;border:none;padding:0;margin:6px 0 16px;min-width:0; }
+#displaySettings .pref-nav { display:flex;border:1px solid var(--line);padding:3px;background:var(--bg);border-radius:13px;gap:2px; }
+#displaySettings .pref-nav button { background:transparent;flex:1;white-space:nowrap;font-size:14px;font-weight:550;padding:0 3px;border:0;border-radius:10px;min-height:42px; }
+#displaySettings .pref-nav [aria-pressed=true] { color:white;background:#0869b5; }
+.pref-search { display:flex;align-items:center;gap:6px;margin-top:10px; }
+#findSetting { width:100%;min-width:0;flex:1;font-size:16px;border-radius:11px; }
+#saveHint { min-height:22px;font-size:13px;margin:8px 2px;line-height:1.55; }
+#prefRows { background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0 14px; }
+#prefRows .setting-row { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:6px 0;min-height:54px;border-bottom:1px solid var(--line); }
+#prefRows .setting-row:last-child { border-bottom:none; }
+#prefRows .setting-caption { font-size:15px;min-height:42px;line-height:1.35;cursor:pointer; }
+#prefRows .setting-controls { display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-left:auto;gap:10px;max-width:100%; }
+#prefRows .pref-info { min-width:46px;min-height:40px;padding:0 4px;color:var(--accent);font-size:13px;border:0;background:transparent; }
+#prefRows .pref-info[aria-expanded=true] { background:var(--bg); }
+#prefRows .setting-row small { flex-basis:100%;padding:0 0 8px;text-align:left; }
+#prefRows select { width:128px;min-height:42px; }
+#prefRows input[type=checkbox] { -webkit-appearance:none;appearance:none;position:relative;display:inline-block;width:38px;height:24px;min-height:24px;background:#868c97;border:none;border-radius:24px;margin:0;padding:0;cursor:pointer; }
+#prefRows input[type=checkbox]:checked { background:#0874c7; }
+#prefRows input[type=checkbox]::after { content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%; }
+#prefRows input[type=checkbox]:checked::after { transform:translateX(14px); }
+#prefRows input[type=range] { width:120px;padding:0;accent-color:var(--accent); }
+#volumeValue { font-variant-numeric:tabular-nums;font-size:14px; }
+#prefRows .next-entry .setting-caption::after { content:'下次进场';font-size:11px;color:var(--muted);font-weight:400; }
+#resetAV { margin:12px 0 0;font-size:14px; }
+#leaveRow { border-top:1px solid var(--line);margin-top:18px;padding-top:12px; }
+#connectionDetails { white-space:pre-line; }
+#toolsPage details { scroll-margin-top:68px; }
+#toolsPage>.row button { flex:1; }
+#exitControls,#pipControls { margin:10px 0; }
+#toolsPage[hidden],#exitControls[hidden],#pipControls[hidden],#prefRows .setting-row[hidden] { display:none!important; }
+@media(max-width:420px) {
+ #displaySettings .pref-nav { display:grid;grid-template-columns:1fr 1fr; }
+ #prefRows { padding:0 10px; }
+ #prefRows .setting-caption { min-height:34px; }
+ #prefRows .setting-controls { gap:6px; }
+ #prefRows select { width:108px; }
+ #prefRows input[type=range] { width:96px; }
+}

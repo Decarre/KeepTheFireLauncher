@@ -28,6 +28,8 @@ package easy.runtime {
         private var phase:String = "下载游戏入口";
         private var connected:Boolean;
 
+        private const identityKey:Object = {};
+        internal static function get identity():Object { return current ? current.identityKey : null; }
         internal static function get domain():ApplicationDomain { return current ? current.child : null; }
         internal static function trackLoader(loader:GameLoader):void {
             if (current && current.loaders.indexOf(loader) < 0) current.loaders.push(loader);
@@ -44,6 +46,10 @@ package easy.runtime {
             }
             ReconnectLog.add("network",online,ageMs,requests.length,failedAssets);
         }
+        private var downs:uint, clicks:uint;
+        public function noteInput(clicked:Boolean):void {
+            if (clicked) clicks++; else downs++;
+        }
         public function diagnostics():String {
             var primary:int, secondary:int, pending:int, oldest:int;
             var last:int = -1, other:int = -1;
@@ -57,7 +63,8 @@ package easy.runtime {
                 oldest = Math.max(oldest, getTimer() - request.started);
             }
             return "主连接 " + primary + age(last) + " · 附加连接 " + secondary + age(other) +
-                "\n静态资源加载中 " + pending + " · 最长等待 " + int(oldest/1000) + " 秒 · 失败 " + failedAssets + lastAssetError;
+                "\n静态资源加载中 " + pending + " · 最长等待 " + int(oldest/1000) + " 秒 · 失败 " + failedAssets + lastAssetError +
+                "\n本次进场 · 按下 " + downs + " · 点击 " + clicks + " · 运行异常 " + exceptionCount;
         }
         private static function age(time:int):String {
             return time < 0 ? "" : "（" + int((getTimer()-time)/1000) + " 秒前收到数据）";
@@ -183,7 +190,11 @@ package easy.runtime {
                             }
                             Object(loader.content).proveModelDomains(function(valid:Boolean):void {
                                 if (current !== thisSession) return;
-                                if (valid) onFixture(child);
+                                if (valid) Object(loader.content).proveInteraction(function(pass:Boolean):void {
+                                    if (current !== thisSession) return;
+                                    if (pass) onFixture(child);
+                                    else fixtureResult("FAIL child click after re-entry");
+                                });
                                 else fixtureResult("FAIL model movies reused a class or ignored their requested domain");
                             });
                         });
@@ -285,6 +296,7 @@ package easy.runtime {
             sample();
             ReconnectLog.add("closing",sockets.length,loaders.length,requests.length);
             current = null;
+            SessionTimers.clear();
             if (timer) { clearTimeout(timer); timer = 0; }
             Purchases.clear();
             DesktopFeatures.clear();
@@ -293,14 +305,15 @@ package easy.runtime {
             for each (var socket:GameSocket in sockets) {
                 try { socket.close(); } catch (error:Error) {}
             }
-            for each (var loader:GameLoader in loaders) loader.release();
+            // Tear down dependent movies before unloading the entry that owns them.
+            for (var i:int = loaders.length - 1; i >= 0; --i) loaders[i].release();
             sockets.length = 0;
             for each (var request:GameURLLoader in requests) {
                 try { request.close(); } catch (error:Error) {}
             }
             requests.length = 0;
             loaders.length = 0;
-            parent.removeChildren();
+            if (parent.numChildren) parent.removeChildren();
         }
 
         private static function fixtureResult(result:String):void {

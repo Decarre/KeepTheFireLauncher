@@ -19,6 +19,7 @@ package easy.runtime {
             addEventListener(SecurityErrorEvent.SECURITY_ERROR, failed);
             if (host) connect(host, port);
         }
+        private const owner:Object = Session.identity;
         internal var secondary:Boolean;
         internal var lastTraffic:int = -1;
         private function onTraffic(event:ProgressEvent):void { lastTraffic = getTimer(); }
@@ -46,6 +47,7 @@ package easy.runtime {
             return inGame && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.huoying\.qq\.com\.?$/i.test(host);
         }
         override public function connect(host:String, port:int):void {
+            if (!owner || owner !== Session.identity) return;
             cancelRejection();
             if (connected) throw new IOError("Socket already connected");
             lastTraffic = -1;

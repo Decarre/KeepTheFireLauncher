@@ -7,6 +7,7 @@ package easy.runtime {
     import flash.utils.getTimer;
 
     public class GameURLLoader extends URLLoader {
+        private const owner:Object = Session.identity;
         private var downloading:Boolean;
         internal var loadingAsset:Boolean;
         internal var started:int;
@@ -20,6 +21,7 @@ package easy.runtime {
         }
 
         public override function load(request:URLRequest):void {
+            if (!owner || owner !== Session.identity) return;
             if (downloading) close();
             request = Resources.networkRequest(request);
             loadingAsset = request.method == "GET" && request.url.indexOf("https://res.huoying.qq.com/") == 0;
@@ -36,6 +38,7 @@ package easy.runtime {
         }
 
         private function stopped(event:Event):void {
+            if (event && owner !== Session.identity) { event.stopImmediatePropagation(); return; }
             if (loadingAsset && event is IOErrorEvent) Session.resourceFailure(IOErrorEvent(event).errorID);
             loadingAsset = false;
             downloading = false;

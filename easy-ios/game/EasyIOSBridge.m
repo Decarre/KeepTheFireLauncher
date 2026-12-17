@@ -146,6 +146,7 @@ static UIViewController *Presenter(void) {
 @property(nonatomic) UIPanGestureRecognizer *closeGesture;
 @property(nonatomic, weak) UIWindow *gestureWindow;
 @property(nonatomic) CGFloat drawerWidth;
+@property(nonatomic) NSInteger renderWidth;
 @property(nonatomic) CGFloat drawerProgress;
 @property(nonatomic) BOOL drawerMoving;
 @property(nonatomic, weak) UIView *gameView;
@@ -198,6 +199,12 @@ static UIViewController *Presenter(void) {
     NSData *raw = [self.settings[@"easy.display"] dataUsingEncoding:NSUTF8StringEncoding];
     id prefs = raw ? [NSJSONSerialization JSONObjectWithData:raw options:0 error:nil] : nil;
     if (![prefs isKindOfClass:NSDictionary.class]) prefs = nil;
+    NSInteger width = [prefs[@"renderWidth"] isKindOfClass:NSNumber.class] ? [prefs[@"renderWidth"] integerValue] : 0;
+    if (width != 1600 && width != 1920) width = 0;
+    if (self.renderWidth != width) {
+        self.renderWidth = width;
+        if (self.playing) [self layoutWorkspace];
+    }
     BOOL awake = self.playing && !self.smoke && [prefs[@"keepAwake"] isEqual:@YES] &&
         app.applicationState == UIApplicationStateActive;
     if (awake && !app.idleTimerDisabled) {
@@ -338,6 +345,10 @@ static UIViewController *Presenter(void) {
     const CGFloat aspect = CGRectGetWidth(pane) / CGRectGetHeight(pane);
     CGFloat height = MIN(1080, MAX(600, round(1920 / aspect)));
     CGFloat width = MIN(1920, MAX(1020, round(height * aspect)));
+    if (self.renderWidth && !self.smoke) {
+        width = self.renderWidth;
+        height = width * 9 / 16;
+    }
     const CGFloat density = MAX(1, window.windowScene.screen.scale);
     const CGSize logical = CGSizeMake(width / density, height / density);
     const CGFloat scale = MIN(CGRectGetWidth(pane) / logical.width, CGRectGetHeight(pane) / logical.height);
@@ -689,14 +700,14 @@ static UIViewController *Presenter(void) {
         [self collapseSidebar];
         return;
     }
-    if ([body[@"toggleFloating"] isEqual:@YES] && self.playing) {
+    if ([body[@"toggleFloating"] isEqual:@YES] && self.playing && [self.runID isEqual:body[@"runID"]]) {
         self.floating = !self.floating;
         [NSUserDefaults.standardUserDefaults setBool:self.floating forKey:@"easy.game-floating-sidebar"];
         [self setDrawerClosed:NO animated:NO];
         [self updateHome];
         return;
     }
-    if ([body[@"exitGame"] isEqual:@YES] && self.playing) {
+    if ([body[@"exitGame"] isEqual:@YES] && self.playing && [self.runID isEqual:body[@"runID"]]) {
         if (self.context) FREDispatchStatusEventAsync(self.context, (const uint8_t *)"gameExit", (const uint8_t *)"confirmed");
         return;
     }

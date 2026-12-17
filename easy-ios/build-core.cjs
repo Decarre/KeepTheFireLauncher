@@ -33,6 +33,7 @@ const panel = fs.readFileSync(path.join(__dirname,'mobile-panel.js'), 'utf8');
 fs.writeFileSync(process.argv[2], bundle + '\nglobalThis.installEasyDailyPanel = function (catalog) {\n' +
   'window.EasyDailyTasks = catalog;\n' + panel + '\n};\n');
 
+fs.appendFileSync(process.argv[2], fs.readFileSync(path.join(__dirname,'preferences.js'),'utf8')+'\n');
 fs.appendFileSync(process.argv[2], '\nglobalThis.easyShopCatalog = ' +
   JSON.stringify(require('../src/shared/shop-items')) + ';\n');
 fs.appendFileSync(process.argv[2], fs.readFileSync(path.join(__dirname,'shopping.js'),'utf8')+'\n');

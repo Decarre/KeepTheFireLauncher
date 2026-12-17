@@ -10,21 +10,23 @@ package easy.runtime {
     import flash.utils.ByteArray;
 
     public class GameLoader extends Loader {
+        private const owner:Object = Session.identity;
         private var download:GameURLLoader;
 
         public override function load(request:URLRequest, context:LoaderContext = null):void {
+            if (!owner || owner !== Session.identity) return;
+            stopDownload();
             request = Resources.request(request);
             if (!/\.swf(?:[?#]|$)/i.test(request.url)) {
                 super.load(request, context);
                 return;
             }
-            stopDownload();
             download = new GameURLLoader();
             download.dataFormat = URLLoaderDataFormat.BINARY;
             download.addEventListener(IOErrorEvent.IO_ERROR, forward);
             download.addEventListener(SecurityErrorEvent.SECURITY_ERROR, forward);
             download.addEventListener(Event.COMPLETE, function(event:Event):void {
-                if (event.currentTarget !== download) return;
+                if (owner !== Session.identity || event.currentTarget !== download) return;
                 var bytes:ByteArray = ByteArray(download.data);
                 stopDownload();
                 try { loadBytes(bytes, context); }
@@ -37,13 +39,14 @@ package easy.runtime {
         }
 
         public override function loadBytes(bytes:ByteArray, context:LoaderContext = null):void {
+            if (!owner || owner !== Session.identity) return;
             const isMovie:Boolean = bytes.length >= 3 && (bytes[0] == 67 || bytes[0] == 70 || bytes[0] == 90) &&
                 bytes[1] == 87 && bytes[2] == 83;
             if (isMovie) {
                 if (!Session.domain) throw new SecurityError("No active OL session");
                 // Shared game libraries specify a domain. Independent movies
                 // need sibling domains so identical exported classes stay distinct.
-                const domain:ApplicationDomain = context && context.applicationDomain ?
+                const domain:ApplicationDomain = context && context.applicationDomain && context.applicationDomain !== ApplicationDomain.currentDomain ?
                     context.applicationDomain : new ApplicationDomain(Session.domain);
                 const scoped:LoaderContext = new LoaderContext(context && context.checkPolicyFile, domain);
                 if (context) {
@@ -58,7 +61,7 @@ package easy.runtime {
         }
 
         private function forward(event:Event):void {
-            if (event.currentTarget !== download) return;
+            if (owner !== Session.identity || event.currentTarget !== download) return;
             stopDownload();
             contentLoaderInfo.dispatchEvent(event.clone());
         }

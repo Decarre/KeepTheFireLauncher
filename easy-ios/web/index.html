@@ -27,24 +27,26 @@
     <button id="mute" aria-label="静音" aria-pressed="false"><span>静音</span></button>
     <input type="range" id="gameVolume" min="0" max="100" aria-label="音量">
     <button id="manageRoles" aria-label="账号管理"><span>账号</span></button>
-    <button id="moreTools">更多 ⋯</button>
+    <button id="moreTools">设置</button>
     <button id="collapseSidebar" type="button">全屏</button>
   </div>
   <p id="gameError" role="alert"></p>
   <p id="dailyProgress" role="status"></p>
   <p id="gameConnection" role="status"></p>
   <section id="preferences" hidden>
-    <div class="heading"><h2>游戏设置</h2><button id="closeTools">返回游戏</button></div>
-    <p id="connectionDetails" role="status"></p>
+    <div class="heading"><div><h2>游戏设置</h2><small id="prefRole"></small></div><button id="closeTools">返回游戏</button></div>
+    <div id="liveDisplay"></div>
+    <div id="toolsPage" hidden><div class="row"><button type="button" id="openShop">商人买药与杂货屋</button><button id="openDiagnostics" type="button">连接诊断</button></div>
     <details id="reconnectPanel">
-      <summary>刷新诊断日志 · 0.3.16 <span id="coreVersion"></span></summary>
+      <summary>连接与刷新诊断 · 0.3.17 <span id="coreVersion"></span></summary>
+      <p id="connectionDetails" role="status"></p><button id="readDiagnostics" type="button">重新检查连接与点击</button>
       <small id="logState">等待游戏返回记录</small>
       <textarea id="logText" rows="8" readonly aria-label="刷新诊断日志"></textarea>
       <div class="row"><button id="copyLog" type="button">复制日志</button>
         <button id="clearLog" type="button">清空日志</button>
         <span id="logNotice" role="status"></span></div>
     </details>
-    <div class="row"><button id="startPiP" type="button">开启画中画预览</button>
+    <div class="row" id="pipControls"><button id="startPiP" type="button">开启画中画预览</button>
       <small id="pipStatus" role="status"></small></div>
     <details id="shopping" class="task">
       <summary>商人买药与杂货屋</summary>
@@ -61,12 +63,13 @@
         <button id="shopResume" hidden>继续购买</button><button id="shopCancel" hidden>停止采购</button></div>
       <p role="status" id="shopResult"></p>
     </details>
-    <div id="liveDisplay"></div>
+    </div>
     <p id="featureState" role="status"></p>
-    <div class="row">
+    <div class="row" id="exitControls">
       <button id="toggleBar">切换侧栏</button>
       <button id="toggleSidebarMode" type="button">悬浮</button>
-      <button id="exitGame" type="button">退出游戏</button>
+    </div>
+    <div class="row" id="leaveRow"><button id="exitGame" type="button">退出游戏</button>
     </div>
   </section>
 </section>
@@ -103,31 +106,14 @@
       <button id="undoImport">恢复上一次备份</button>
     </details>
     <details id="preferencesPanel">
-      <summary>偏好设置</summary>
-      <fieldset id="displaySettings">
-        <legend>游戏画面与声音</legend>
-        <label>画质<select id="quality"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
-        <label>音量<input id="volume" type="range" min="0" max="100"></label>
-        <label><input type="checkbox" id="soundOff">静音</label>
-        <label><input type="checkbox" id="highRate">60 帧</label>
-        <label><input type="checkbox" id="showFPS">显示帧率</label>
-        <label>外观模式<select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
-        <strong>地图与挂机</strong>
-        <label>进入游戏时屏蔽其他玩家<input type="checkbox" id="mapPlayersHidden"></label>
-        <label>增强屏蔽（刷新后生效）<input type="checkbox" id="isolateMapPlayers"></label>
-        <small>增强模式只过滤世界地图的普通玩家，保留自己和本队。组件不兼容时使用游戏自带的显示开关。</small>
-        <label>游戏在前台时保持屏幕常亮<input type="checkbox" id="keepAwake"></label>
-        <label>切换到其他 App 时自动画中画<input type="checkbox" id="autoPiP"></label>
-        <label>小窗画面<select id="pipLayout"><option value="fill">居中铺满</option><option value="fit">完整画面</option><option value="focus">战斗特写</option></select></label>
-        <small>铺满和特写会裁掉部分边缘。需要看到聊天栏或角落按钮时，选完整画面。</small>
-        <small>请同时打开系统「设置 → 通用 → 画中画 → 自动开启画中画」。小窗仅供观看，系统暂停游戏时画面可能停住。开启预览可能中断其他 App 音频。</small>
-        <strong>游戏辅助 · 刷新后生效</strong>
-        <label>忍者置顶<input type="checkbox" id="ninjaPins"></label>
-        <label>任务总动员辅助<input type="checkbox" id="missionCardsAssist"></label>
-        <label>忍具特训辅助<input type="checkbox" id="weaponTrainingAssist"></label>
-        <label>一键达摩<input type="checkbox" id="autoDamo"></label>
-        <label>忍者拼图一键完成<input type="checkbox" id="autoNinjaJigsaw"></label>
-      </fieldset>
+      <summary>游戏设置与默认启动</summary>
+<div id="displaySettings">
+  <div id="prefNav" class="pref-nav" role="group" aria-label="设置分类"></div>
+  <div class="pref-search"><input type="search" id="findSetting" autocomplete="off" placeholder="搜索设置，例如置顶、帧率" aria-label="搜索设置"><button type="button" id="clearSearch" hidden>清除</button></div>
+  <p id="saveHint" role="status" aria-live="polite"></p>
+  <div id="prefRows"></div><p id="noSettings" hidden>未找到匹配项，请换个关键词。</p>
+  <button id="resetAV" type="button">恢复画面与声音默认值</button>
+</div>
     <label class="setting">默认启动<select id="startupTarget"></select></label>
     </details>
     <div class="heading"><h2>常用角色</h2><button id="backToGame" hidden>返回游戏</button><button type="button" id="addAccount">添加账号</button></div>

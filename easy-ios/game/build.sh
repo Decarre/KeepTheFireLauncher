@@ -65,7 +65,7 @@ output="build/game/KeepTheFireLauncher-Simulator.ipa"
     -platformsdk "$sdk" -extdir "$work/extensions" -C "$work" "${files[@]}"
 if [[ "$1" == device ]]; then
     simulator="$output"
-    output="build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa"
+    output="build/game/KeepTheFireLauncher-0.3.17-Unsigned.ipa"
     python3 game/package-device.py "$simulator" "$work/device/libEasyIOS.a" "$AIR_SDK" "$output"
 fi
 printf '%s\n' "$PWD/$output"

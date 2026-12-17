@@ -9,6 +9,10 @@ package {
     import flash.display.Sprite;
     import flash.external.ExternalInterface;
     import flash.events.Event;
+    import flash.events.MouseEvent;
+    import flash.utils.setTimeout;
+    import flash.utils.setInterval;
+    import flash.utils.clearInterval;
     import flash.events.IOErrorEvent;
     import flash.events.SecurityErrorEvent;
     import flash.filesystem.File;
@@ -42,6 +46,25 @@ package {
             graphics.endFill();
             graphics.lineStyle(5, 0xA6D7CE);
             graphics.drawRect(5, 5, Math.max(0, stage.stageWidth - 10), Math.max(0, stage.stageHeight - 10));
+        }
+
+        // Exercise a real child display object on every re-entry, without invoking live game actions.
+        public function proveInteraction(done:Function):void {
+            const icon:Sprite = new Sprite();
+            icon.graphics.beginFill(0xffffff);
+            icon.graphics.drawRect(0,0,18,18);
+            icon.graphics.endFill();
+            addChild(icon);
+            var clicked:int;
+            icon.addEventListener(MouseEvent.CLICK,function(event:MouseEvent):void { clicked++; });
+            var repeat:uint = setInterval(function():void {
+                clearInterval(repeat);
+                icon.dispatchEvent(new MouseEvent(MouseEvent.CLICK,true));
+                setTimeout(function():void {
+                    if (icon.parent) icon.parent.removeChild(icon);
+                    done(clicked == 1 && stage != null);
+                },0);
+            },1);
         }
 
         public function proveModelDomains(done:Function):void {

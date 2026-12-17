@@ -1,4 +1,8 @@
 package {
+    import easy.runtime.gameSetTimeout;
+    import easy.runtime.gameClearTimeout;
+    import easy.runtime.gameSetInterval;
+    import easy.runtime.gameClearInterval;
     import easy.runtime.Session;
     import easy.runtime.ReconnectLog;
     import flash.utils.Dictionary;
@@ -15,6 +19,7 @@ package {
     import flash.media.SoundMixer;
     import flash.media.SoundTransform;
     import flash.events.Event;
+    import flash.events.MouseEvent;
     import flash.events.StatusEvent;
     import flash.external.ExtensionContext;
     import flash.filesystem.File;
@@ -28,6 +33,10 @@ package {
 
     public final class EasyGame extends Sprite {
         // Keep the adapters in the parent domain for SWF imports at runtime.
+        private static const SETTIMEOUT_ADAPTER:Function = gameSetTimeout;
+        private static const CLEARTIMEOUT_ADAPTER:Function = gameClearTimeout;
+        private static const SETINTERVAL_ADAPTER:Function = gameSetInterval;
+        private static const CLEARINTERVAL_ADAPTER:Function = gameClearInterval;
         private static const SECURITY_ADAPTER:Class = GameSecurity;
         private static const SEND_ADAPTER:Function = sendGameRequest;
         private var hostStage:Stage;
@@ -60,7 +69,7 @@ package {
             }
             if (!settings) return;
             if (["low","medium","high"].indexOf(settings.flashQuality) >= 0) hostStage.quality = settings.flashQuality;
-            hostStage.frameRate = settings.gameFrameRate === 60 ? 60 : previousRate;
+            hostStage.frameRate = [24,30,45,60].indexOf(settings.gameFrameRate) >= 0 ? settings.gameFrameRate : previousRate;
             if (settings.showFPS === true) {
                 if (!hasEventListener(Event.ENTER_FRAME)) {
                     fpsStart = getTimer();
@@ -72,9 +81,11 @@ package {
                 SoundMixer.soundTransform = new SoundTransform(settings.muted === true ? 0 : settings.audioVolume / 100);
         }
 
-        private function configureDisplay(settings:Object):void {
+        private function configureDisplay(settings:Object):Object {
             applyDisplay(settings);
             currentEntry.display = settings;
+            return {quality:hostStage.quality.toLowerCase(), fps:hostStage.frameRate,
+                volume:Math.round(SoundMixer.soundTransform.volume * 100)};
         }
 
         private var preview:BitmapData;
@@ -122,6 +133,8 @@ package {
         private function init(event:Event):void {
             removeEventListener(Event.ADDED_TO_STAGE, init);
             hostStage = stage;
+            hostStage.addEventListener(MouseEvent.MOUSE_DOWN, countInput, true, int.MAX_VALUE);
+            hostStage.addEventListener(MouseEvent.CLICK, countInput, true, int.MAX_VALUE);
             stage.align = "TL";
             stage.scaleMode = "noScale";
             stage.color = 0x15171F;
@@ -151,6 +164,10 @@ package {
 
         private function showLauncher():void {
             if (!session && !pendingEntry && bridge) bridge.call("show");
+        }
+
+        private function countInput(e:MouseEvent):void {
+            if (session) session.noteInput(e.type == MouseEvent.CLICK);
         }
 
         private const retired:Dictionary = new Dictionary(true);
@@ -185,7 +202,9 @@ package {
                 if (rootNode !== this) retired[rootNode] = true;
             }
             const old:Session = session;
+            generation++;
             session = null;
+            try { hostStage.focus = null; gameLayer.stopDrag(); } catch (ignored:Error) {}
             try { clearTools(); } catch (toolError:Error) { ReconnectLog.add("tools_error",toolError.errorID); taskBridge = null; }
             try { if (old) old.close(); } catch (closeError:Error) { ReconnectLog.add("close_error",closeError.errorID); }
             SoundMixer.stopAll();
@@ -203,6 +222,8 @@ package {
             removeChildren();
             gameLayer = new Sprite();
             addChild(gameLayer);
+            hostStage.mouseChildren = true;
+            mouseEnabled = mouseChildren = true;
             hostStage.align = "TL";
             hostStage.scaleMode = "noScale";
             hostStage.color = 0x15171F;
