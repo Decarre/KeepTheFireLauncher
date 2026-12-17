@@ -1,4 +1,4 @@
-name: Build KeepTheFireLauncher iOS port
+name: Build KeepTheFireLauncher for iOS
 
 on:
   workflow_dispatch:
@@ -14,14 +14,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Check original Easy rules via iOS adapter
+      - name: Check shared rules via iOS adapter
         run: node --test easy-ios/tests/*.test.cjs tests/accounts-zones.test.js tests/daily-plans.test.js tests/daily-queue.test.js
       - name: Build independent iOS targets
         run: |
           bash easy-ios/build.sh device
           xcrun vtool -show-build easy-ios/build/device/EasyMobile.app/EasyMobile | grep 'platform IOS'
           bash easy-ios/build.sh simulator
-      - name: Exercise Easy in the iPhone simulator
+      - name: Exercise KeepTheFireLauncher in the iPhone simulator
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +95,7 @@ jobs:
         with:
           air-version: '51.5.1.1'
           accept-license: ${{ vars.AIR_SDK_LICENSE_ACCEPTED }}
-      - name: Verify the combined Easy app, WebKit and AIR game entry
+      - name: Verify the combined KeepTheFireLauncher app, WebKit and AIR game entry
         run: AIR_SDK="$AIR_HOME" bash easy-ios/game/check.sh iPhone iPad
       - name: Save simulator workspace previews
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -106,7 +106,7 @@ jobs:
           if-no-files-found: error
       - name: Build the unsigned ARM64 iPad and iPhone test package
         run: AIR_SDK="$AIR_HOME" bash easy-ios/game/build.sh device
-      - name: Save test IPA for signing on Windows
+      - name: Save unsigned IPA for signing on Windows
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: KeepTheFireLauncher-iOS-device

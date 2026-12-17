@@ -49,7 +49,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(path.join(root,'.cache/verification/launcher-collapsed.png'),(await launcher.webContents.capturePage()).toPNG());
   await evaluate(launcher,'document.getElementById("preferencesPanel").querySelector("summary").click()');
   assert.equal(await evaluate(launcher,'document.getElementById("preferencesPanel").open'),true);
-  report.checks.push('six default-collapsed panels, author information and canonical reference URL; summary click expands preferences');
+  report.checks.push('default-collapsed panels, author information and canonical reference URL; summary click expands preferences');
   let result=await edge(launcher,'main',false);assert(result.overflow);assert.equal(result.visible,false);assert.equal(result.color,'rgba(0, 0, 0, 0)');
   result=await edge(launcher,'main',true);assert(result.visible);assert.notEqual(result.color,'rgba(0, 0, 0, 0)');
   result=await edge(launcher,'main',false);assert.equal(result.visible,false);
