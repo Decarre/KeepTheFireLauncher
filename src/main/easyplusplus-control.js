@@ -34,7 +34,7 @@ function listen(dispatch, log, pid = process.pid) {
         .catch(error => socket.end(JSON.stringify({ success: false, error: error.message }) + '\n'));
     });
   });
-  server.on('error', error => log('Easy++ 控制接口不可用：' + error.message));
+  server.on('error', error => log('旧版兼容模式控制接口不可用：' + error.message));
   server.listen('\\\\.\\pipe\\EasyLauncher.EasyPlusPlus.' + pid);
   server.unref();
   return server;

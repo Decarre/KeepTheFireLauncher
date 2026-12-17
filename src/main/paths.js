@@ -27,7 +27,7 @@ function initializePaths(app, base) {
   const paths = resolvePaths(base);
   for (const key of ['root', 'profile', 'cache', 'logs', 'temp', 'crashes', 'runtime', 'roaming', 'local']) fs.mkdirSync(paths[key], { recursive: true });
   const probe = path.join(paths.root, '.write-' + process.pid);
-  fs.writeFileSync(probe, 'EasyLauncher', { flag: 'wx' });
+  fs.writeFileSync(probe, 'KeepTheFireLauncher', { flag: 'wx' });
   fs.unlinkSync(probe);
   process.env.TEMP = paths.temp;
   process.env.TMP = paths.temp;

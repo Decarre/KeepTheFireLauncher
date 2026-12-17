@@ -22,24 +22,30 @@ function edge(win, selector, near) {
   return evaluate(win,`(() => {const el=document.querySelector(${JSON.stringify(selector)}),r=el.getBoundingClientRect();el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:${near ? 'r.right-2' : 'r.left+20'},clientY:r.top+20}));return {visible:el.classList.contains('scroll-edge-active'),color:getComputedStyle(el,'::-webkit-scrollbar-thumb').backgroundColor,overflow:el.scrollHeight>el.clientHeight};})()`);
 }
 app.whenReady().then(async()=>{
-  for(const file of ['EasyLauncher.png','Tray.png']) {
-    const icon=nativeImage.createFromPath(path.join(root,'resources/icons',file)),pixels=icon.toBitmap(),size=icon.getSize(); let opaque=0;
-    for(let i=0;i<pixels.length;i+=4) if(pixels[i+3]){opaque++;assert.equal(pixels[i]+pixels[i+1]+pixels[i+2],0);}
-    assert(opaque>size.width&&opaque<size.width*size.height/2);assert.equal(pixels[3],0);
+  for(const file of ['KeepTheFireLauncher.png','Tray.png']) {
+    const icon=nativeImage.createFromPath(path.join(root,'resources/icons',file)),pixels=icon.toBitmap(),size=icon.getSize(); let opaque=0, red=0, cream=0;
+    for(let i=0;i<pixels.length;i+=4) {
+      if(!pixels[i+3]) continue;
+      opaque++;
+      if(pixels[i+2]>200 && pixels[i+1]<110 && pixels[i]<90) red++;
+      if(pixels[i+2]>235 && pixels[i+1]>220 && pixels[i]>200) cream++;
+    }
+    assert(opaque>size.width*size.height*0.8 && red>opaque/2 && cream>opaque*0.05);
+    assert.equal(pixels[3],0);
   }
-  const ico=fs.readFileSync(path.join(root,'resources/icons/EasyLauncher.ico')); assert.equal(ico.readUInt16LE(2),1);assert.equal(ico.readUInt16LE(4),7);
-  report.checks.push('application and tray icons contain only black artwork on alpha; seven ICO sizes present');
+  const ico=fs.readFileSync(path.join(root,'resources/icons/KeepTheFireLauncher.ico')); assert.equal(ico.readUInt16LE(2),1);assert.equal(ico.readUInt16LE(4),7);
+  report.checks.push('application and tray icons contain the red and cream fire emblem; seven ICO sizes present');
   const launcher=await until(()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('launcher.html')),'launcher');
   await until(()=>evaluate(launcher,'document.getElementById("theme").options.length>0'),'initialized');
   assert.equal(await evaluate(launcher,'!!document.querySelector(".intro")'),false);
   assert.equal(await evaluate(launcher,'document.querySelectorAll(".game-card").length'),1);
   assert(await evaluate(launcher,'document.querySelector(".brand img").complete && document.querySelector(".brand img").naturalWidth>0'));
   assert.deepEqual(await evaluate(launcher, '[...document.querySelectorAll("details.settings-panel")].map(panel => panel.id || panel.querySelector("summary").id)'),
-    ['preferencesPanel', 'assistantPanel', 'shortcutSettings', 'localPanel', 'aboutPanel', 'usageNoticeTitle']);
+    ['syncPanel', 'runtimePanel', 'addonPanel', 'preferencesPanel', 'assistantPanel', 'shortcutSettings', 'cachePanel', 'localPanel', 'aboutPanel', 'usageNoticeTitle']);
   assert.equal(await evaluate(launcher,'document.querySelectorAll("details.settings-panel[open]").length'),0);
-  assert(await evaluate(launcher,'document.getElementById("aboutPanel").textContent.includes("依赖小黑") && document.getElementById("aboutPanel").textContent.includes("2477932729") && !document.getElementById("aboutPanel").textContent.includes("489455643")'));
+  assert(await evaluate(launcher,'document.getElementById("aboutPanel").textContent.includes("依赖小黑") && document.getElementById("aboutPanel").textContent.includes("KeepTheFireLauncher") && !document.getElementById("aboutPanel").textContent.includes("489455643")'));
   assert.equal(await evaluate(launcher,'document.getElementById("referenceProject").href'),'https://github.com/kirito10010/naruto-launcher');
-  assert.equal(await evaluate(launcher,'document.getElementById("projectHome").href'),'https://github.com/yilaixiaohei/EasyLauncher');
+  assert.equal(await evaluate(launcher,'document.getElementById("projectHome").href'),'https://github.com/Decarre/KeepTheFireLauncher');
   fs.writeFileSync(path.join(root,'.cache/verification/launcher-collapsed.png'),(await launcher.webContents.capturePage()).toPNG());
   await evaluate(launcher,'document.getElementById("preferencesPanel").querySelector("summary").click()');
   assert.equal(await evaluate(launcher,'document.getElementById("preferencesPanel").open'),true);

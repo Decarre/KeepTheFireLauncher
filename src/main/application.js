@@ -448,9 +448,9 @@ function start({ app, paths, settings, resource, backups }) {
     handle('runtime-health',()=>health.snapshot());
     handle('launcher-state', () => ({ version, settings: settings.all(), appearance: colors(), development, cacheTrial: /-CacheTest\.exe$/i.test(process.execPath), bossError, dataPath: paths.root, themes: Object.fromEntries(Object.entries(THEMES).map(([id, t]) => [id, t.name])), speedAvailable: speed.available(), startupTargets: accounts.startupTargets(), usageNoticeTitle, usageNotice }));
     handle('open-data', () => shell.openPath(paths.root));
-    handle('open-project-home', () => shell.openExternal('https://github.com/yilaixiaohei/EasyLauncher'));
+    handle('open-project-home', () => shell.openExternal('https://github.com/Decarre/KeepTheFireLauncher'));
     handle('open-reference-project', () => shell.openExternal('https://github.com/kirito10010/naruto-launcher'));
-    handle('open-qq-group', () => shell.openExternal('https://qm.qq.com/q/CS8njSy8ik'));
+    handle('open-releases', () => shell.openExternal('https://github.com/Decarre/KeepTheFireLauncher/releases/latest'));
     handle('open-udon-wiki', () => shell.openExternal('https://udonwiki.net/'));
     handle('check-for-update', async event => {
       if (BrowserWindow.fromWebContents(event.sender) !== launcher) return null;
@@ -882,12 +882,12 @@ function start({ app, paths, settings, resource, backups }) {
   let automationCallId = 0;
   function commandGame(command) {
     const windows = [...games].filter(win => !win.isDestroyed());
-    if (windows.length !== 1) throw new Error('Easy++ 需要且只能有一个游戏窗口');
+    if (windows.length !== 1) throw new Error('旧版兼容模式需要且只能有一个游戏窗口');
     const win = windows[0];
     return new Promise((resolve, reject) => {
       const id = ++automationCallId;
       const timer = setTimeout(() => {
-        automationCalls.delete(id); reject(new Error('游戏窗口未响应 Easy++ 指令'));
+        automationCalls.delete(id); reject(new Error('游戏窗口未响应旧版兼容模式指令'));
       }, 10000);
       automationCalls.set(id, { resolve, reject, timer, sender: win.webContents });
       win.webContents.send('easyplusplus-command', id, command);
@@ -902,11 +902,11 @@ function start({ app, paths, settings, resource, backups }) {
         games, speed, settings, qualityControllers, renderScales, broadcast, sendSpeeds, createGame, launcher
       });
       easyplusplus.complete(launch, { success: true, pid: process.pid });
-      log('Easy++：高画质、自适应、标签页单独变速已设置，游戏窗口已最大化');
+      log('旧版兼容模式：高画质、自适应、标签页单独变速已设置，游戏窗口已最大化');
     }).catch(error => {
-      log('Easy++ 自动启动失败：' + error.message);
+      log('旧版兼容模式自动启动失败：' + error.message);
       try { easyplusplus.complete(launch, { success: false, error: error.message }); }
-      catch (writeError) { log('Easy++ 启动结果写入失败：' + writeError.message); }
+      catch (writeError) { log('旧版兼容模式启动结果写入失败：' + writeError.message); }
     });
     return automationQueue;
   }
@@ -965,7 +965,7 @@ function start({ app, paths, settings, resource, backups }) {
         return commandGame({ type: 'select-tab', index: command.index });
       }
       if (command.type === 'tabs') return commandGame({ type: 'tabs' });
-      throw new Error('不支持的 Easy++ 指令');
+      throw new Error('不支持的旧版兼容模式指令');
     }, log);
     app.once('will-quit', () => control.close());
     resolveAutomationReady();

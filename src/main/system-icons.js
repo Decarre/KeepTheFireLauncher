@@ -14,8 +14,8 @@ class SystemIcons {
   Object.assign(this,{nativeTheme,resource,read});this.dark=nativeTheme.shouldUseDarkColors;this.windows=new Set();this.revision=0;
   this.updated=()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>{this.refresh();},75);};nativeTheme.on('updated',this.updated);this.ready=this.refresh();
  }
- path(tray=false){return this.resource('icons',(tray?'Tray':'EasyLauncher')+(this.dark?'-dark':'')+'.png');}
- applyWindow(win){win.setIcon(this.path());if(process.platform==='win32' && typeof win.setAppDetails==='function')win.setAppDetails({appId:APP_USER_MODEL_ID,appIconPath:this.resource('icons','EasyLauncher'+(this.dark?'-dark':'')+'.ico'),appIconIndex:0});}
+ path(tray=false){return this.resource('icons',(tray?'Tray':'KeepTheFireLauncher')+(this.dark?'-dark':'')+'.png');}
+ applyWindow(win){win.setIcon(this.path());if(process.platform==='win32' && typeof win.setAppDetails==='function')win.setAppDetails({appId:APP_USER_MODEL_ID,appIconPath:this.resource('icons','KeepTheFireLauncher'+(this.dark?'-dark':'')+'.ico'),appIconIndex:0});}
  addWindow(win){this.windows.add(win);this.applyWindow(win);if(process.platform==='win32' && typeof win.hookWindowMessage==='function')win.hookWindowMessage(0x001a,this.updated);win.once('closed',()=>this.windows.delete(win));}
  setTray(tray){this.tray=tray;tray.setImage(this.path(true));}
  async refresh(){const revision=++this.revision;let dark;try{dark=await this.read();}catch(_){dark=this.nativeTheme.shouldUseDarkColors;}if(this.disposed || revision!==this.revision)return;this.dark=!!dark;

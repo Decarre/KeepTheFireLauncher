@@ -6,7 +6,7 @@ const { performance } = require('perf_hooks');
 const { atomicWrite } = require('./settings');
 
 const binding = 'easyLauncherRecordMouse';
-const world = 'EasyLauncher operation recording';
+const world = 'KeepTheFireLauncher operation recording';
 const types = { down: 'mousePressed', up: 'mouseReleased', wheel: 'mouseWheel', move: 'mouseMoved' };
 const limit = 30000;
 const gameHosts = new Set(['game.huoying.qq.com', 'huoying.qq.com', 'minigame.qq.com']);

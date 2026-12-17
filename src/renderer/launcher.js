@@ -20,10 +20,9 @@ document.getElementById('quit').onclick = () => api.invoke('quit').catch(showErr
 document.getElementById('openData').onclick = () => api.invoke('open-data').then(error => { if (error) throw new Error(error); }).catch(showError);
 document.getElementById('projectHome').onclick = event => { event.preventDefault(); api.invoke('open-project-home').catch(showError); };
 document.getElementById('referenceProject').onclick = event => { event.preventDefault(); api.invoke('open-reference-project').catch(showError); };
-document.getElementById('joinQQGroup').onclick = event => { event.preventDefault(); api.invoke('open-qq-group').catch(showError); };
 versionLink.onclick = () => {
   updateToast.textContent = '';
-  api.invoke('open-qq-group').catch(showError);
+  api.invoke('open-releases').catch(showError);
 };
 function cacheSizeLabel(bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -74,7 +73,7 @@ async function initialize() {
     return paragraph;
   }));
   document.getElementById('appVersion').textContent = 'v' + state.version;
-  versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，前往 QQ 群');
+  versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，查看续火正式版');
   window.createShortcutSettings(api, state.settings.shortcuts, showError, next => { state.settings = next; });
   api.on('tab-display-mode-update', (_event, mode) => {
     state.settings.tabDisplayMode = mode;
@@ -208,9 +207,9 @@ async function initialize() {
   if(state.bossError)showError(state.bossError);
   api.invoke('check-for-update').then(update => {
     if (!update) return;
-    const notice = '原项目发布了 v' + update.latest;
+    const notice = '续火已发布 v' + update.latest;
     document.getElementById('updateDot').hidden = false;
-    versionLink.title = notice + '，前往 QQ 群';
+    versionLink.title = notice + '，查看续火正式版';
     versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，' + versionLink.title);
     if (update.announce) {
       updateToast.textContent = notice;

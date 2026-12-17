@@ -28,4 +28,4 @@ build(['native/dpapi.c', '-nostdlib', '-Wl,-e,dpapiEntry', '-lcrypt32', '-lkerne
 build(['native/flash-shell.c', '-nostdlib', '-mwindows', '-Wl,-e,flashShellEntry', '-lkernel32', '-o', path.join(output, 'easy-flash-shell.exe')]);
 build([clockRuntime, 'native/audio-volume.c', '-lole32', '-luuid', '-o', path.join(output, 'easy-audio-volume.exe')]);
 fs.copyFileSync(path.join(root, mh, 'LICENSE.txt'), path.join(output, 'MinHook-LICENSE.txt'));
-console.log('Built EasyLauncher native components (x64).');
+console.log('Built KeepTheFireLauncher native components (x64).');

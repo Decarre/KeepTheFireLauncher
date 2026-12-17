@@ -1,7 +1,7 @@
 {
-  "name": "easylauncher",
+  "name": "keepthefirelauncher",
   "version": "1.7.0",
-  "description": "EasyLauncher desktop game launcher",
+  "description": "KeepTheFireLauncher desktop game launcher",
   "main": "main.js",
   "scripts": {
     "core:export": "node scripts/export-core.js",
@@ -49,7 +49,7 @@
     "dev:keep": "node scripts/start.js --keep-data"
   },
   "keywords": [
-    "EasyLauncher",
+    "KeepTheFireLauncher",
     "flash",
     "launcher"
   ],
@@ -68,7 +68,7 @@
     "directories": {
       "output": "dist"
     },
-    "icon": "resources/icons/EasyLauncher-app.ico",
+    "icon": "resources/icons/KeepTheFireLauncher-app.ico",
     "files": [
       "main.js",
       "src/**/*",
@@ -133,5 +133,5 @@
     "publish": null,
     "afterSign": "scripts/installer-manifest.js"
   },
-  "author": "EasyLauncher"
+  "author": "Decarre"
 }

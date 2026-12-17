@@ -1,8 +1,15 @@
 'use strict';
 const https = require('https');
 
-const versionUrl = 'https://easylauncher-update-1532342299.cos.ap-guangzhou.myqcloud.com/version.txt';
-const maxBytes = 64;
+const versionUrl = 'https://api.github.com/repos/Decarre/KeepTheFireLauncher/releases/latest';
+const maxBytes = 128 * 1024;
+function releaseVersion(body) {
+  try {
+    const release = JSON.parse(body);
+    if (release.draft || release.prerelease || typeof release.tag_name !== 'string') return '';
+    return release.tag_name;
+  } catch { return ''; }
+}
 
 function parseVersion(value) {
   const match = /^v?(\d{1,8})\.(\d{1,8})\.(\d{1,8})$/i.exec(value.trim());
@@ -18,7 +25,7 @@ function newerVersion(remote, current) {
 
 function checkForUpdate(current, url = versionUrl) {
   return new Promise(resolve => {
-    const request = https.get(url, { headers: { 'Cache-Control': 'no-cache' } }, response => {
+    const request = https.get(url, { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'KeepTheFireLauncher', Accept: 'application/vnd.github+json' } }, response => {
       if (response.statusCode !== 200) {
         resolve(null);
         request.destroy();
@@ -34,7 +41,7 @@ function checkForUpdate(current, url = versionUrl) {
           request.destroy();
         }
       });
-      response.on('end', () => resolve(newerVersion(Buffer.concat(chunks).toString('utf8'), current)));
+      response.on('end', () => resolve(newerVersion(releaseVersion(Buffer.concat(chunks).toString('utf8')), current)));
       response.on('error', () => resolve(null));
     });
     const deadline = setTimeout(() => {
@@ -47,4 +54,4 @@ function checkForUpdate(current, url = versionUrl) {
   });
 }
 
-module.exports = { checkForUpdate, newerVersion };
+module.exports = { checkForUpdate, newerVersion, releaseVersion };

@@ -27,7 +27,7 @@ invoke.add('video-library');
 invoke.add('animation-library');
 invoke.add('easyplusplus-result');
 receive.add('easyplusplus-command');
-invoke.add('open-qq-group');
+invoke.add('open-releases');
 invoke.add('open-udon-wiki');
 invoke.add('check-for-update');
 invoke.add('update-account-group');

@@ -91,8 +91,8 @@ Section "KeepTheFireLauncher"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\KeepTheFireLauncher" "UninstallString" '"$INSTDIR\Uninstall KeepTheFireLauncher.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\KeepTheFireLauncher" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\KeepTheFireLauncher" "NoRepair" 1
-  CreateShortcut "$DESKTOP\KeepTheFireLauncher.lnk" "$INSTDIR\KeepTheFireLauncher.exe" "" "$INSTDIR\resources\icons\EasyLauncher-app.ico" 0
-  CreateShortcut "$SMPROGRAMS\KeepTheFireLauncher.lnk" "$INSTDIR\KeepTheFireLauncher.exe" "" "$INSTDIR\resources\icons\EasyLauncher-app.ico" 0
+  CreateShortcut "$DESKTOP\KeepTheFireLauncher.lnk" "$INSTDIR\KeepTheFireLauncher.exe" "" "$INSTDIR\resources\icons\KeepTheFireLauncher-app.ico" 0
+  CreateShortcut "$SMPROGRAMS\KeepTheFireLauncher.lnk" "$INSTDIR\KeepTheFireLauncher.exe" "" "$INSTDIR\resources\icons\KeepTheFireLauncher-app.ico" 0
 SectionEnd
 
 Section "Uninstall"

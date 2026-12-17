@@ -22,7 +22,7 @@ function complete(launch, result) {
 async function openGame(context) {
   const { games, speed, settings, qualityControllers, renderScales, broadcast, sendSpeeds, createGame } = context;
   const existing = [...games].filter(win => !win.isDestroyed());
-  if (existing.length > 1) throw new Error('Easy++ 自动启动需要只保留一个游戏窗口');
+  if (existing.length > 1) throw new Error('旧版兼容模式自动启动需要只保留一个游戏窗口');
   await speed.setMode('tab');
   configure(settings);
   for (const controller of qualityControllers.values()) controller.set('high');

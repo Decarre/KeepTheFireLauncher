@@ -27,7 +27,7 @@ AIR_SDK=/path/to/AIRSDK bash easy-ios/game/build.sh device
 | 多角色与并行日常 | 验证会话、存储、Flash 应用域、画布和游戏连接的独立生命周期。在 iPhone 和 iPad 测量后台恢复及不同角色切换时的行为。 |
 | 快捷操作与本地管理 | 将标签页、快捷键、缓存清理和本地视频管理适配成 iOS 的触控、外接键盘和系统文件流程。 |
 
-`local.keepthefire.easyios.game` 是合并了 Easy 首页和 AIR 游戏运行层的测试应用。腾讯页面与本地首页分开运行，QQ 会话只在 app 内交接，不写入启动器的档案或日志。合成会话用于模拟器验证。真实进服、主城和战斗需要登录后测试，模拟器使用独立测试角色和关闭的押镖活动，验证实际计时调度、任务查询、状态轮询和跳过。真实寻路、接镖、战斗及领奖仍需真机验证。
+`local.keepthefire.easyios.game` 是合并了 续火首页和 AIR 游戏运行层的测试应用。腾讯页面与本地首页分开运行，QQ 会话只在 app 内交接，不写入启动器的档案或日志。合成会话用于模拟器验证。真实进服、主城和战斗需要登录后测试，模拟器使用独立测试角色和关闭的押镖活动，验证实际计时调度、任务查询、状态轮询和跳过。真实寻路、接镖、战斗及领奖仍需真机验证。
 
 `local.keepthefire.easyios.dev` 保留给独立的 UIKit 首页验证。
 
@@ -35,7 +35,7 @@ AIR_SDK=/path/to/AIRSDK bash easy-ios/game/build.sh device
 
 在 Windows 工程根目录运行 `node easy-ios/export-pc.cjs "D:\KeepTheFireLauncher"`，参数指向安装目录。导出器只写出角色档案、分组、默认目标、日常方案、画质、帧率和音量。JSON 包含 QQ 号和区服，请私下传输。不要复制账号库、密钥、浏览器数据或登录票据。
 
-在合并版首页打开「导入 PC 设置」，从系统文件选择器选取 Easy-iOS 开头的 JSON。确认后整套替换，保留最近一次本机快照。可通过「恢复上一次备份」切换回来。登录相同 QQ 和区服后会读到已导入的方案。
+在合并版首页打开「导入 PC 设置」，从系统文件选择器选取 KeepTheFireLauncher-iOS 开头的 JSON。确认后整套替换，保留最近一次本机快照。可通过「恢复上一次备份」切换回来。登录相同 QQ 和区服后会读到已导入的方案。
 
 ## 0.3.15 商人买药与杂货屋
 
@@ -117,4 +117,4 @@ AIR_SDK=/path/to/AIRSDK_51.5.1 bash easy-ios/game/check.sh iPhone iPad
 AIR_SDK=/path/to/AIRSDK_51.5.1 bash easy-ios/game/build.sh device
 ```
 
-第一条命令会在 iPhone 和 iPad 模拟器启动 Easy 首页，使用合成会话验证 WebKit 到 AIR 的交接、ActionScript 的浏览器接口适配，以及两次返回首页后创建独立会话。第二条命令产出 `easy-ios/build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa`，可在 Windows 由 Sideloadly 使用个人 Apple ID 正常签名安装。
+第一条命令会在 iPhone 和 iPad 模拟器启动 续火首页，使用合成会话验证 WebKit 到 AIR 的交接、ActionScript 的浏览器接口适配，以及两次返回首页后创建独立会话。第二条命令产出 `easy-ios/build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa`，可在 Windows 由 Sideloadly 使用个人 Apple ID 正常签名安装。

@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
   await evaluate(first,'document.getElementById("empty-game-add").click()');
   await until(() => evaluate(first, 'document.querySelectorAll("webview").length === 1 && document.getElementById("empty-game").hidden'), 'first explicit tab');
   await until(() => evaluate(first, '!document.getElementById("game-load-error").hidden && document.getElementById("game-load-error").textContent.includes("ERR_UNSAFE_PORT")'), 'visible load error');
-  const log = fs.readFileSync(path.join(paths.logs, 'EasyLauncher.log'), 'utf8');
+  const log = fs.readFileSync(path.join(paths.logs, 'KeepTheFireLauncher.log'), 'utf8');
   assert.match(log, /主页面加载失败 .*ERR_UNSAFE_PORT/);
   report.checks.push('failed guest navigation shows the Chromium error and writes it to the local log');
   assert.equal(await mode(first), '标签栏：顶栏');

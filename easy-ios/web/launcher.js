@@ -831,7 +831,7 @@ if (globalThis.easyIOSSmoke === true) {
       { type: 'double-arena', enabled: true, options: { teamMode: 'auto' } },
     ], false, profile.configurationId);
     if (cards.startupAccountIds()[0] !== card.id || updated.items[0].options.teamMode !== 'auto' || !$('launch')) {
-      throw new Error('Easy mobile smoke failed');
+      throw new Error('续火移动端自检失败');
     }
     bridge.postMessage({ smoke: true });
   })().catch(error => bridge.postMessage({ smokeError: String(error) }));

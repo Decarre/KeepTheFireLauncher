@@ -34,7 +34,7 @@ try {
       const accepted = await usageNotice.confirmUsage(settings, async () => {
         const systemDark = await readSystemDark(nativeTheme);
         return usageNotice.showNotice({
-          app, BrowserWindow, ipcMain, icon: resource('icons', systemDark ? 'EasyLauncher-dark.png' : 'EasyLauncher.png'), dark
+          app, BrowserWindow, ipcMain, icon: resource('icons', systemDark ? 'KeepTheFireLauncher-dark.png' : 'KeepTheFireLauncher.png'), dark
         });
       });
       app.removeListener('window-all-closed', keepAlive);
