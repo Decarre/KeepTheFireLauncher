@@ -14,7 +14,7 @@
 
 将同一次导出的 core.js 和 manifest.json 随应用打包。构建时校验 SHA-256，在 WebKit 本地页面先载入 core.js，通过 globalThis.KeepTheFireCore 使用 registry、config、calendar、daily。勿在设备上远程下载执行代码。无需引入 Electron 或桌面工作区。
 
-registry.assess 仅判断能力声明，不代表通过测试。由 iOS 适配层维护经验证的完整功能 ID 列表。config.executionView(1, profile, verifiedIds) 返回仅供执行的 view 和需提示的 blocked。未验证的操作默认关闭，不能把过滤后的视图回写到云端。跨端同步仍使用原始 v1 日常和限时配置，不含登录、进度或本机凭证。iOS 0.3.16 在 easy-ios/build-core.cjs 中校验 easy-ios/manifest.json，配置导入和平台差异见 easy-ios/PARITY.md。
+registry.assess 仅判断能力声明，不代表通过测试。由 iOS 适配层维护经验证的完整功能 ID 列表。config.executionView(1, profile, verifiedIds) 返回仅供执行的 view 和需提示的 blocked。未验证的操作默认关闭，不能把过滤后的视图回写到云端。跨端同步仍使用原始 v1 日常和限时配置，不含登录、进度或本机凭证。iOS 0.3.17 在 easy-ios/build-core.cjs 中校验 easy-ios/manifest.json，配置导入和平台差异见 easy-ios/PARITY.md。
 
 ## 验证边界
 

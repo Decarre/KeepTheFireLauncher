@@ -232,45 +232,31 @@ function setSurface(next) {
   document.documentElement.scrollTop = 0;
 }
 const preferenceUI = mountPreferences(document);
-const flags = preferenceUI.flags;
 let applying = false;
 function displaySettings() {
-  return {muted:false,audioVolume:100,flashQuality:'low',gameFrameRate:0,showFPS:false,
-    mapPlayersHidden:false,isolateMapPlayers:true,keepAwake:false,autoPiP:false,
-    ninjaPins:true,missionCardsAssist:true,weaponTrainingAssist:true,
-    ...JSON.parse(storage.getItem('easy.display') || '{}')};
+  return {...preferenceUI.defaults,...JSON.parse(storage.getItem('easy.display') || '{}')};
 }
 function showDisplay() {
   const display = displaySettings();
-  for (const id of flags) $(id).checked = !!display[id];
-  $('soundOff').checked = display.muted;
-  $('volume').value = $('gameVolume').value = display.audioVolume;
-  $('pipLayout').value = display.pipLayout || 'fill';
-  $('quality').value = display.flashQuality;
-  $('frameRate').value = String(display.gameFrameRate || 0);
-  $('renderWidth').value = String(display.renderWidth || 0);
+  preferenceUI.show(display);
+  $('gameVolume').value = display.audioVolume;
   $('volumeValue').textContent = display.audioVolume+'%';
-  $('showFPS').checked = !!display.showFPS;
   $('fps').hidden = !display.showFPS;
   $('mute').setAttribute('aria-pressed',String(display.muted));
   $('mute').querySelector('span').textContent = display.muted ? '取消静音' : '静音';
-  $('theme').value = display.theme || 'system';
   document.documentElement.dataset.theme = $('theme').value;
 }
 async function applyPreferences(event) {
   if(applying || switchTarget) { showDisplay(); return; }
   const session=runID, key=profileKey, live=playing, before=displaySettings();
-  const next = {...before,pipLayout:$('pipLayout').value,muted:$('soundOff').checked,audioVolume:Number($('volume').value),
-    flashQuality:$('quality').value,gameFrameRate:Number($('frameRate').value),
-    renderWidth:Number($('renderWidth').value),showFPS:$('showFPS').checked,theme:$('theme').value};
-  for (const id of flags) next[id] = $(id).checked;
+  const next = preferenceUI.read(before);
   const current=()=>session===runID && key===profileKey && live===playing && !switchTarget;
   const changed=preferenceUI.rows.find(row=>row.id===event?.target?.id);
   const controls=[...$('prefRows').querySelectorAll('input,select'),$('mute'),$('gameVolume'),$('resetAV'),$('players')];
   applying=true;
   controls.forEach(el=>el.disabled=true);
   try {
-    if(live && ['audioVolume','muted','flashQuality','gameFrameRate','showFPS'].some(id=>before[id]!==next[id])){
+    if(live && preferenceUI.rows.some(f=>f.air && before[f.key]!==next[f.key])){
       const reply=await sendTask('Display',[next]);
       if (!current()) return;
       const actual=reply?.actual;
@@ -291,12 +277,11 @@ async function applyPreferences(event) {
     showDisplay();
   }
 }
-$('displaySettings').onchange = attempt(applyPreferences);
+$('prefRows').onchange = attempt(applyPreferences);
 $('volume').oninput=()=>{$('volumeValue').textContent=$('volume').value+'%';};
 $('resetAV').onclick=attempt(async()=>{
   if(!confirm('恢复默认画质、分辨率、帧率、声音和外观？不会更改辅助、账号或任务。'))return;
-  $('quality').value='low';$('frameRate').value='0';$('renderWidth').value='0';
-  $('volume').value='100';$('soundOff').checked=false;$('showFPS').checked=false;$('theme').value='system';
+  preferenceUI.show(preferenceUI.defaults,0);
   await applyPreferences();
 });
 $('mute').onclick = attempt(async () => {
@@ -358,8 +343,7 @@ $('moreTools').onclick = attempt(() => {
   setSurface('preferences');
   shopping.refresh();
 });
-$('openShop').onclick=()=>{ $('shopping').open=true; $('shopping').scrollIntoView({block:'start'}); };
-$('openDiagnostics').onclick=()=>{ $('reconnectPanel').open=true; $('readDiagnostics').click(); };
+$('reconnectPanel').ontoggle=()=>{if($('reconnectPanel').open && playing) $('readDiagnostics').click();};
 $('readDiagnostics').onclick=attempt(async()=>{
   const id=runID;
   $('connectionDetails').textContent='正在读取连接与点击状态…';
@@ -371,6 +355,10 @@ $('closeTools').onclick = $('backToGame').onclick = () => setSurface('');
 showDisplay();
 
 window.easyIOSWorkspace = (active, message, floating, key = '', session = '', topBar = true) => {
+  if (active && switchTarget && (session!==runID || key!==profileKey)) {
+    // A different session has already entered. Never replay the old selection on its next exit.
+    switchTarget=null;
+  }
   if (session !== runID || key !== profileKey || (playing && !active)) {
     $('refreshGame').disabled = false;
     $('refreshGame').querySelector('span').textContent = '刷新';
@@ -415,7 +403,7 @@ window.easyIOSWorkspace = (active, message, floating, key = '', session = '', to
   $('toggleSidebarMode').textContent = floating ? '并排' : '悬浮';
   $('toggleBar').textContent = topBar ? '改用侧栏' : '改用顶栏';
   $('collapseSidebar').textContent = topBar ? '全屏' : '收起';
-  $('prefRole').textContent=playing && zone ? '当前角色 · '+zone+' 区' : '';
+  $('prefRole').textContent=playing && zone ? (role?.windowName || '当前角色')+' · '+zone+' 区' : '';
   const holder = playing ? $('liveDisplay') : $('preferencesPanel');
   if ($('displaySettings').parentElement !== holder) {
     if(playing) holder.append($('displaySettings'));
@@ -567,8 +555,9 @@ $('forget').onclick = () => {
 };
 function openSelection(card) {
   if (playing) {
-    if (!card || !confirm('退出当前角色并切换至 ' + cardTitle(card) + '？当前队列将停止。')) return;
+    if (switchTarget || !card || !confirm('退出当前角色并切换至 ' + cardTitle(card) + '？当前队列将停止。')) return;
     switchTarget = card;
+    timed.focus(false);
     bridge.postMessage({exitGame:true,runID});
     return;
   }

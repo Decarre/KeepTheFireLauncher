@@ -37,7 +37,7 @@ async function enter(key,s){
  w.easyIOSWorkspace(true,'ready',true,key,s);
  await $('moreTools').onclick();
  w.document.querySelectorAll('#prefNav button')[3].click();
- $('openShop').click();
+ $('shopping').open=true;
  await tick();
 }
 (async()=>{

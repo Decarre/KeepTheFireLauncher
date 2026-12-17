@@ -69,8 +69,8 @@ body>header { background:var(--panel); }
 .hero .accent { color:#0069b7; background:white; }
 #preferencesPanel,#transfer { margin:10px 0; background:var(--panel); border:1px solid var(--line); padding:14px; border-radius:10px; }
 #displaySettings { margin:14px 0; border:1px solid var(--line); border-radius:10px; padding:12px; }
-#displaySettings label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-#displaySettings input[type=checkbox] { width:24px; accent-color:var(--accent); }
+#prefRows label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+#prefRows input[type=checkbox] { width:24px; accent-color:var(--accent); }
 button,summary { touch-action:manipulation; }
 button:disabled { opacity:.5; }
 button:active:not(:disabled) { background-color:var(--btnHover); }
@@ -294,4 +294,35 @@ html { -webkit-text-size-adjust:100%; }
  #prefRows .setting-controls { gap:6px; }
  #prefRows select { width:108px; }
  #prefRows input[type=range] { width:96px; }
+}
+
+.in-game[data-surface=preferences] #gameConnection {display:none}
+.in-game[data-surface=preferences] #gameWorkspace {background:var(--bg);border:none}
+#preferences .heading {border-bottom:1px solid var(--line)}
+#toolsPage>details {border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px}
+#toolsPage>details>summary {font-weight:600;line-height:32px;cursor:pointer}
+#prefRows .setting-row:not([hidden]):has(~ .setting-row:not([hidden])) {border-bottom:1px solid var(--line)}
+#prefRows .setting-row:not([hidden]):not(:has(~ .setting-row:not([hidden]))) {border-bottom:0}
+@media(min-width:600px){
+ #preferences {max-width:980px}
+ #displaySettings {display:grid;grid-template-columns:minmax(145px,23%) minmax(0,1fr);column-gap:18px;row-gap:0;align-items:start;margin-top:12px}
+ #displaySettings .pref-nav {display:flex;flex-direction:column;align-items:stretch;grid-column:1;grid-row:1 / span 5;background:var(--panel);border-radius:14px;padding:6px;position:sticky;top:67px}
+ #displaySettings .pref-nav button {text-align:left;font-size:15px;min-height:46px;padding-left:16px}
+ .pref-search,#saveHint,#prefRows,#noSettings,#resetAV {grid-column:2}
+ .pref-search {margin-top:0}
+ #saveHint {margin:6px 0}
+ #resetAV {justify-self:start}
+ #displaySettings> :is(#toolsPage,#exitControls,#pipControls,#featureState) {grid-column:2;min-width:0}
+ #displaySettings .pref-nav {grid-row:1 / span 10}
+ #prefRows {min-width:0}
+ #prefRole {overflow:hidden;display:block;text-overflow:ellipsis;white-space:nowrap;max-width:50vw}
+ #displaySettings .pref-nav button {cursor:pointer}
+ #displaySettings:has(#toolsPage:not([hidden])) #saveHint {margin-bottom:0}
+}
+@media(max-height:460px) and (min-width:600px){
+ #preferences>.heading {display:flex;flex-direction:row;min-height:44px;padding:2px 0}
+ #preferences>.heading>div {display:flex;align-items:center;gap:12px}
+ #displaySettings .pref-nav {top:50px}
+ #displaySettings .pref-nav button {min-height:40px}
+ #gameWorkspace {padding-top:4px}
 }

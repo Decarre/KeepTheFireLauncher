@@ -1,6 +1,6 @@
 # 续火 · KeepTheFireLauncher
 
-续火是由 Decarre 独立维护的《火影忍者 OL》页游启动器，支持 Windows x64 和 iOS。当前正式版为 **PC 1.7.0**，iOS 正在验证重连和设置页改版，两端共用配置与活动规则，分别构建。
+续火是由 Decarre 独立维护的《火影忍者 OL》页游启动器，支持 Windows x64 和 iOS。当前正式版为 **PC 1.7.0** 和 **iOS 0.3.17**。两端共用配置与活动规则，分别构建。
 
 依赖小黑已恢复更新原版 EasyLauncher。续火以原版 **1.4.1** 为开发基线，继续独立维护，版本号、功能和发布节奏各自独立。感谢依赖小黑提供 1.3.0 源码。
 
@@ -11,7 +11,9 @@
 | 平台 | 下载 | 使用方式 |
 | --- | --- | --- |
 | Windows x64 | [续火 1.7.0 便携版](https://github.com/Decarre/KeepTheFireLauncher/releases/download/v1.7.0/KeepTheFireLauncher-1.7.0-x64.zip) | 完整解压至可写目录，运行 KeepTheFireLauncher.exe。升级前请退出程序并备份 data 文件夹。 |
-| iPhone、iPad · iOS 16 及以上 | [查看 iOS 进展](easy-ios/README.md) | 需自行签名。升级时请保持签名账号和应用标识一致，提前备份数据。 |
+| iPhone、iPad · iOS 16 及以上 | [下载续火 0.3.17 未签名 IPA](https://github.com/Decarre/KeepTheFireLauncher/releases/download/ios-v0.3.17/KeepTheFireLauncher-0.3.17-Unsigned.ipa) | 需自行签名。升级时请保持签名账号和应用标识一致，提前备份数据。 |
+
+iOS 的「设置」可搜索画质、帧率、忍者置顶等选项。0.3.17 调整了刷新时的会话清理，刷新后能走动但图标无响应的问题仍需实机联网复测。详见[设置与刷新说明](easy-ios/README.md#游戏设置)。
 
 两端共享 1.7.0 核心和 v1 配置规则。iOS 导入日常方案时保留任务参数，未经真机验收的操作默认关闭。WebDAV 同步、跨重启任务进度恢复和本机模板仍待适配。下文主要介绍 Windows 版，iOS 支持范围见[功能对照表](easy-ios/PARITY.md)。
 
