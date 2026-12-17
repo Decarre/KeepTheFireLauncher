@@ -9,7 +9,7 @@ cleanup() {
     rm -rf -- "$work"
 }
 trap cleanup EXIT
-unzip -q build/game/EasyIOSGame-Simulator.ipa -d "$work"
+unzip -q build/game/KeepTheFireLauncher-Simulator.ipa -d "$work"
 check_device() {
     local family="$1" id container result retry
     device="$(xcrun simctl list devices available --json | python3 -c '
@@ -21,7 +21,7 @@ print(next(device["udid"] for runtime, devices in groups.items() if ".iOS-" in r
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b
     id='local.keepthefire.easyios.game'
-    xcrun simctl install "$device" "$work/Payload/EasyIOSGame.app"
+    xcrun simctl install "$device" "$work/Payload/KeepTheFireLauncher.app"
     xcrun simctl launch "$device" "$id" --easy-game-smoke
     container="$(xcrun simctl get_app_container "$device" "$id" data)"
     for retry in {1..32}; do

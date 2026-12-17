@@ -60,16 +60,16 @@ private final class LauncherController: UIViewController, WKNavigationDelegate, 
                                didReceive message: WKScriptMessage) {
         guard isLocal(message.frameInfo), let body = message.body as? [String: Any] else { return }
         if body["ready"] as? Bool == true {
-            logger.notice("EasyLauncher home rendered")
+            logger.notice("KeepTheFireLauncher home rendered")
             return
         }
         #if targetEnvironment(simulator)
         if body["smoke"] as? Bool == true {
-            logger.notice("EasyLauncher account and daily plan smoke passed")
+            logger.notice("KeepTheFireLauncher account and daily plan smoke passed")
             return
         }
         if let error = body["smokeError"] as? String {
-            logger.error("EasyLauncher smoke failed: \(error, privacy: .public)")
+            logger.error("KeepTheFireLauncher smoke failed: \(error, privacy: .public)")
             return
         }
         #endif

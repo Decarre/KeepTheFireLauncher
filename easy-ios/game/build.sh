@@ -60,12 +60,12 @@ if [[ "$1" == smoke ]]; then
     done
     files+=(fixture.bin)
 fi
-output="build/game/EasyIOSGame-Simulator.ipa"
+output="build/game/KeepTheFireLauncher-Simulator.ipa"
 "$adt" -package -target ipa-test-interpreter-simulator "$output" game/application.xml \
     -platformsdk "$sdk" -extdir "$work/extensions" -C "$work" "${files[@]}"
 if [[ "$1" == device ]]; then
     simulator="$output"
-    output="build/game/EasyIOSGame-0.3.16-Unsigned.ipa"
+    output="build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa"
     python3 game/package-device.py "$simulator" "$work/device/libEasyIOS.a" "$AIR_SDK" "$output"
 fi
 printf '%s\n' "$PWD/$output"

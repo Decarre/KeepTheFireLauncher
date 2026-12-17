@@ -1,6 +1,6 @@
 'use strict';
 const {execFile}=require('child_process');
-const APP_USER_MODEL_ID = 'com.keepthefirelauncher.desktop.trial170';
+const APP_USER_MODEL_ID = 'com.keepthefirelauncher.desktop';
 // Windows allows the shell/taskbar and application colour modes to differ.
 function readSystemDark(nativeTheme,platform=process.platform,run=execFile){
  if(platform!=='win32')return Promise.resolve(nativeTheme.shouldUseDarkColors);

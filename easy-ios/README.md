@@ -1,4 +1,4 @@
-# 续火 iOS 0.3.16 测试版
+# 续火 iOS 0.3.16 正式版
 
 本目录与 Windows 1.7.0 共用同一份源码树。游戏应用由 UIKit、WebKit 和 AIR 组成。PC 直接调用本地模块，iOS 在构建时选择共享规则和任务服务，保留触屏面板及独立的会话、存储和游戏桥接。
 
@@ -12,7 +12,7 @@ node --test easy-ios/tests/*.test.cjs
 AIR_SDK=/path/to/AIRSDK bash easy-ios/game/build.sh device
 ```
 
-最后一步需要 macOS、Xcode 和 AIR SDK 51.5.1.1。完整游戏目标为 EasyIOSGame。仓库中的 iOS 工作流仅手动触发。Windows 本地 0.3.16 测试包沿用 0.3.15 包中的 ARM64 宿主，重编 AIR 游戏层并更新本地 WebKit 资源，未签名。
+最后一步需要 macOS、Xcode 和 AIR SDK 51.5.1.1。完整游戏目标为 KeepTheFireLauncher。仓库中的 iOS 工作流仅手动触发。[下载未签名 IPA](https://github.com/Decarre/KeepTheFireLauncher/releases/download/v1.7.0/KeepTheFireLauncher-0.3.16-Unsigned.ipa)。应用显示为「续火」，原有的应用标识保持不变。安装前需要自行签名。
 
 导入 PC 文件时保留角色与任务参数，未通过真机确认的任务开关和托管默认关闭。确认框列出受影响的项目，用户可在本机手动开启。导出文件仍保留原始开关。设备的限时设置、购买记录与登录状态不随文件迁移。
 
@@ -33,7 +33,7 @@ AIR_SDK=/path/to/AIRSDK bash easy-ios/game/build.sh device
 
 ## 从 Windows 迁移配置
 
-在 Windows 工程根目录运行 `node easy-ios/export-pc.cjs "D:\EasyLauncher"`，参数指向安装目录。导出器只写出角色档案、分组、默认目标、日常方案、画质、帧率和音量。JSON 包含 QQ 号和区服，请私下传输。不要复制账号库、密钥、浏览器数据或登录票据。
+在 Windows 工程根目录运行 `node easy-ios/export-pc.cjs "D:\KeepTheFireLauncher"`，参数指向安装目录。导出器只写出角色档案、分组、默认目标、日常方案、画质、帧率和音量。JSON 包含 QQ 号和区服，请私下传输。不要复制账号库、密钥、浏览器数据或登录票据。
 
 在合并版首页打开「导入 PC 设置」，从系统文件选择器选取 Easy-iOS 开头的 JSON。确认后整套替换，保留最近一次本机快照。可通过「恢复上一次备份」切换回来。登录相同 QQ 和区服后会读到已导入的方案。
 
@@ -117,4 +117,4 @@ AIR_SDK=/path/to/AIRSDK_51.5.1 bash easy-ios/game/check.sh iPhone iPad
 AIR_SDK=/path/to/AIRSDK_51.5.1 bash easy-ios/game/build.sh device
 ```
 
-第一条命令会在 iPhone 和 iPad 模拟器启动 Easy 首页，使用合成会话验证 WebKit 到 AIR 的交接、ActionScript 的浏览器接口适配，以及两次返回首页后创建独立会话。第二条命令产出 `easy-ios/build/game/EasyIOSGame-0.3.14-Unsigned.ipa`，可在 Windows 由 Sideloadly 使用个人 Apple ID 正常签名安装。
+第一条命令会在 iPhone 和 iPad 模拟器启动 Easy 首页，使用合成会话验证 WebKit 到 AIR 的交接、ActionScript 的浏览器接口适配，以及两次返回首页后创建独立会话。第二条命令产出 `easy-ios/build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa`，可在 Windows 由 Sideloadly 使用个人 Apple ID 正常签名安装。

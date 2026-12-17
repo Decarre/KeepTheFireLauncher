@@ -63,8 +63,8 @@
     "electron-builder": "22.14.13"
   },
   "build": {
-    "appId": "com.keepthefirelauncher.desktop.trial170",
-    "productName": "KeepTheFireLauncher-1.7.0-Test",
+    "appId": "com.keepthefirelauncher.desktop",
+    "productName": "KeepTheFireLauncher",
     "directories": {
       "output": "dist"
     },

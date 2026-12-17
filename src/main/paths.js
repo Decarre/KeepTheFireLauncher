@@ -33,7 +33,7 @@ function initializePaths(app, base) {
   process.env.TMP = paths.temp;
   process.env.APPDATA = paths.roaming;
   process.env.LOCALAPPDATA = paths.local;
-  app.setName('续火 1.7.0 测试版');
+  app.setName('KeepTheFireLauncher');
   app.setPath('appData', paths.runtime);
   app.setPath('userData', paths.profile);
   app.setPath('cache', paths.cache);

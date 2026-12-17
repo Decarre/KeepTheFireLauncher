@@ -5,7 +5,7 @@ const { execFileSync } = require('node:child_process');
 const { Vault, protectWindows } = require('../src/main/vault');
 const { DailyPlans } = require('../src/main/daily-plans');
 const { defaults } = require('../src/main/settings');
-const root = path.resolve(process.argv[2] || 'D:/EasyLauncher');
+const root = path.resolve(process.argv[2] || 'D:/KeepTheFireLauncher');
 const data = name => path.join(root, 'data', name);
 const bundle = path.join(__dirname, 'build', 'transfer-core.cjs');
 fs.mkdirSync(path.dirname(bundle), {recursive:true});
