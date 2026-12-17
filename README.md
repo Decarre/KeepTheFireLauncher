@@ -12,6 +12,8 @@
 
 ## 下载正式版
 
+> 本仓库仅提供续火发行版。尊重原作者的意愿，我们不提供原版 EasyLauncher 旧版本的安装包、源码包或下载镜像。请勿转发旧版。如需使用原版，请以依赖小黑发布的最新公告为准。
+
 | 平台 | 下载 | 首次使用 |
 | --- | --- | --- |
 | Windows x64 | [**1.7.0 · 便携版 ZIP**](https://github.com/Decarre/KeepTheFireLauncher/releases/download/v1.7.0/KeepTheFireLauncher-1.7.0-x64.zip) | 完整解压到可写目录，运行 `KeepTheFireLauncher.exe`。 |
@@ -74,7 +76,7 @@ iOS 正在逐项跟进 PC 功能。多开目前仅限 Windows，WebDAV 同步、
 
 ## 项目与致谢
 
-续火由 Decarre 独立维护。感谢依赖小黑提供 EasyLauncher 1.3.0 源码。续火以原版 1.4.1 为后续开发基础，与原版、社区版分别维护和发布。原作者已恢复更新，原版下载和最新动态请以依赖小黑的公告为准。
+续火由 Decarre 独立维护。感谢依赖小黑提供 EasyLauncher 1.3.0 源码。续火以原版 1.4.1 为后续开发基础，与原版、社区版分别维护和发布。公开提交历史从续火 1.4.2 开始。
 
 GitHub 的「Code → Download ZIP」提供源代码。自行构建前，请按[开发说明](DEVELOPMENT.md)准备原版 1.4.1 的 Flash 和原生组件。
 
