@@ -104,15 +104,6 @@ jobs:
           path: easy-ios/build/game/workspace-*.png
           retention-days: 7
           if-no-files-found: error
-      - name: Build the unsigned ARM64 iPad and iPhone test package
-        run: AIR_SDK="$AIR_HOME" bash easy-ios/game/build.sh device
-      - name: Save unsigned IPA for signing on Windows
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: KeepTheFireLauncher-iOS-device
-          path: easy-ios/build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa
-          retention-days: 7
-          if-no-files-found: error
       - name: Save a screenshot if the integrated app did not report completion
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -122,3 +113,29 @@ jobs:
             easy-ios/build/game/smoke.png
             easy-ios/build/game/fixture.bin
           if-no-files-found: ignore
+
+  device:
+    if: vars.AIR_SDK_LICENSE_ACCEPTED == 'true'
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: joshtynjala/setup-adobe-air-action@05ea6f91dae02a43f66f17a862ac95b34f4fc9dc # v2.4.0
+        with:
+          air-version: '51.5.1.1'
+          accept-license: ${{ vars.AIR_SDK_LICENSE_ACCEPTED }}
+      - name: Build the unsigned ARM64 iPad and iPhone package
+        run: AIR_SDK="$AIR_HOME" bash easy-ios/game/build.sh device
+      - name: Save unsigned IPA for signing on Windows
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: KeepTheFireLauncher-iOS-device
+          path: easy-ios/build/game/KeepTheFireLauncher-0.3.16-Unsigned.ipa
+          retention-days: 7
+          if-no-files-found: error
