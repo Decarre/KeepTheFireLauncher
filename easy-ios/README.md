@@ -1,4 +1,4 @@
-# 续火 iOS 0.3.16 正式版
+# 续火 iOS 移动版
 
 本目录与 Windows 1.7.0 共用同一份源码树。游戏应用由 UIKit、WebKit 和 AIR 组成。PC 直接调用本地模块，iOS 在构建时选择共享规则和任务服务，保留触屏面板及独立的会话、存储和游戏桥接。
 
@@ -12,7 +12,7 @@ node --test easy-ios/tests/*.test.cjs
 AIR_SDK=/path/to/AIRSDK bash easy-ios/game/build.sh device
 ```
 
-最后一步需要 macOS、Xcode 和 AIR SDK 51.5.1.1。完整游戏目标为 KeepTheFireLauncher。仓库中的 iOS 工作流仅手动触发。[下载未签名 IPA](https://github.com/Decarre/KeepTheFireLauncher/releases/download/v1.7.0/KeepTheFireLauncher-0.3.16-Unsigned.ipa)。应用显示为「续火」，原有的应用标识保持不变。安装前需要自行签名。
+最后一步需要 macOS、Xcode 和 AIR SDK 51.5.1.1。完整游戏目标为 KeepTheFireLauncher。仓库中的 iOS 工作流仅手动触发。刷新后可能出现角色可移动但图标无响应的问题，安装包正重新验证。应用显示为「续火」，原有的应用标识保持不变。安装前需要自行签名。
 
 导入 PC 文件时保留角色与任务参数，未通过真机确认的任务开关和托管默认关闭。确认框列出受影响的项目，用户可在本机手动开启。导出文件仍保留原始开关。设备的限时设置、购买记录与登录状态不随文件迁移。
 
