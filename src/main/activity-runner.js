@@ -29,10 +29,14 @@ module.exports=function createActivityRunner({games,guests,rounds,activities,vis
       }
       if(rounds.jobs.has(guest))throw Error('已有活动正在进行');
 
+      // Native fox entry targets the selected webview, even when another app has focus.
+      const nativeFox=kind==='fox' && options.retreat!==true;
+      const selected=()=>visibleGuests.get(win)===id && (nativeFox
+        ? win.isVisible()&&!win.isMinimized() : activeGuest()===id);
       const invalidReason=()=>{
         if(guest.isDestroyed()||win.isDestroyed())return '游戏窗口已关闭';
         if(recording(guest))return '正在录制操作，活动已停止';
-        if(activeGuest()!==id||visibleGuests.get(win)!==id)return '游戏标签不在前台，活动已停止';
+        if(!selected())return '游戏标签不在前台，活动已停止';
         if(visibilityControllers.get(guest)!==controller||activities.bindings.get(controller)!==binding||binding.token!==token)return '角色或活动配置已切换，活动已停止';
         if(!controller.loginConfirmed||!controller.hasAuthenticatedPlayer()||!officialGuest(guest))return '游戏页面或登录状态已改变，活动已停止';
         if(binding.coordinator.peerBusy())return '同角色的其他标签正在执行任务，活动已停止';
@@ -41,7 +45,7 @@ module.exports=function createActivityRunner({games,guests,rounds,activities,vis
       };
       const valid=()=>!invalidReason();
       if(scheduled){
-        if(activeGuest()!==id||visibleGuests.get(win)!==id)throw Error('等待角色标签切到前台');
+        if(!selected())throw Error('等待角色标签切到前台');
         if(binding.coordinator.request(5000)){
           binding.retrySoon=true;
           throw Error('等待本项日常完成后再检查');

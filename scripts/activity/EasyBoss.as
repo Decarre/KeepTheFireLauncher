@@ -35,13 +35,15 @@ package {
             var id:int=app.globelInfo.sceneId, dest:int=app.globelInfo.sceneToId;
             if (!player || id<=0 || (dest && dest!=id)) return "moving";
             var name:String=lookup("world.SceneConfig")["getSceneInfo"](id).name;
-            var inside:Boolean=beast ? name.indexOf("抓捕")>=0 && /万蛇|蛞蝓|蛤蟆|巨蛇|通灵兽/.test(name) : name=="九尾入侵";
+            var inside:Boolean=beast ? name.indexOf("抓捕")>=0 && /万蛇|蛞蝓|蛤蟆|巨蛇|通灵兽/.test(name) : (id==1602001 || name=="九尾入侵");
             if (!beast) {
                 var phase:int=lookup("worldBoss.model.WBModel")["getInstance"]().state;
-                if (phase!=1 && phase!=2) {
-                    if (action=="query") instance("worldBoss.command.GetWorldBossStatusCommand").call();
-                    return "closed";
-                }
+                // The native entry command initializes PREHEAT and checks the server.
+                // A standalone status query fails locally while the model is still at zero.
+                if (phase==3) return "closed";
+                if (phase<0 || phase>2) return "unknown";
+                if (inside && phase==0) return "loading";
+                if (!inside && app.getModel(lookup("def.ModelDef")["BATTLE"]).isFighting) return "busy";
             }
             if (inside) {
                 if (action=="state") return "inside:"+id;
@@ -88,7 +90,7 @@ package {
             if (beast && !("guildBeastOpenFlag" in app)) return "unknown";
             if (beast && !app.guildBeastOpenFlag) return "closed";
             var entry:Class=lookup(beast ? "guildBeast.command.RequestEnterGuildBeastDungeonCommand" : "worldBoss.command.GoIntoWorldBossMapCommand");
-            if (action=="state") return "open";
+            if (action=="state") return !beast && phase==0 ? "uninitialized" : "open";
             if (!player.state.getFlagByName("ACTION_CAN_CHANGE_SCENE") || !player.state.getFlagByName("ACTION_CAN_TRANSPORT")) return "busy";
             var cmd:Object=new entry();
             cmd.call();

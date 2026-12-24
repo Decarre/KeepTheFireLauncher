@@ -22,7 +22,7 @@ document.getElementById('projectHome').onclick = event => { event.preventDefault
 document.getElementById('referenceProject').onclick = event => { event.preventDefault(); api.invoke('open-reference-project').catch(showError); };
 versionLink.onclick = () => {
   updateToast.textContent = '';
-  api.invoke('open-releases').catch(showError);
+  window.moduleCenter.open();
 };
 function cacheSizeLabel(bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -73,7 +73,7 @@ async function initialize() {
     return paragraph;
   }));
   document.getElementById('appVersion').textContent = 'v' + state.version;
-  versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，查看续火正式版');
+  versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，打开更新中心');
   window.createShortcutSettings(api, state.settings.shortcuts, showError, next => { state.settings = next; });
   api.on('tab-display-mode-update', (_event, mode) => {
     state.settings.tabDisplayMode = mode;
@@ -139,7 +139,7 @@ async function initialize() {
     try {
       state.settings = await api.invoke('set-setting', 'gameRenderDensity', value);
       message.textContent = '';
-      syncDensityChoice();
+      syncDensityChoice();window.SettingsLayout.update(state.settings);
     } catch (error) {
       if (densityChoice.value !== 'custom') syncDensityChoice();
       showError(error);
@@ -195,26 +195,42 @@ async function initialize() {
       catch (error) { if (input.type === 'checkbox') input.checked = previous; else input.value = previous; showError(error); }
       finally {
         input.disabled = false;
+        if(key==='moduleDiagnostics' && input.checked && state.settings.moduleDiagnostics){
+          document.getElementById('lagToggle').textContent='暂停诊断';
+          document.getElementById('lagMark').disabled=false;
+        }
+        if(key.startsWith("module")||key==="animationMode")window.moduleCenter.refresh();
         if (key.startsWith('animation')) document.dispatchEvent(new Event('animation-settings-updated'));
         theme.disabled = state.settings.followSystem;
         if (key === 'startupTarget') showStartupTargets();
-        syncRenderChoice();
+        syncRenderChoice();window.SettingsLayout.update(state.settings);
       }
     });
   }
   applyTheme(state.appearance);
   syncRenderChoice();
   if(state.bossError)showError(state.bossError);
-  api.invoke('check-for-update').then(update => {
-    if (!update) return;
-    const notice = '续火已发布 v' + update.latest;
-    document.getElementById('updateDot').hidden = false;
-    versionLink.title = notice + '，查看续火正式版';
-    versionLink.setAttribute('aria-label', '当前版本 ' + state.version + '，' + versionLink.title);
-    if (update.announce) {
-      updateToast.textContent = notice;
-      setTimeout(() => { updateToast.textContent = ''; }, 8000);
+  window.applyCategoryDefaults=async(keys,defaults)=>{
+    try{
+      for(const key of keys.slice().sort((a,b)=>Number(a==='flashChoice')-Number(b==='flashChoice'))){
+        state.settings=await api.invoke('set-setting',key,defaults[key]);
+      }
+    }finally{
+      const next=await api.invoke('launcher-state');
+      state.settings=next.settings;
+      for(const key of keys){
+        const input=document.getElementById(key);
+        if(!input)continue;
+        if(input.type==='checkbox')input.checked=state.settings[key];
+        else input.value=state.settings[key];
+      }
+      applyTheme(next.appearance);syncRenderChoice();syncDensityChoice();showStartupTargets();
+      if(keys.some(k=>k.startsWith('animation')))document.dispatchEvent(new Event('animation-settings-updated'));
+      window.SettingsLayout.update(state.settings);
     }
-  }).catch(showError);
+  };
+  window.SettingsLayout.update(state.settings,state.defaults);
+  window.moduleCenter.start();
+  window.deskRefresh();
 }
 initialize().catch(showError);

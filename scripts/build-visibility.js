@@ -13,6 +13,7 @@ const run = (name, args) => execFileSync(command(name), args, { cwd: root, env, 
 run('javac', ['-cp', jar, '-d', output, 'scripts/CompileVisibility.java']);
 const args = ['-Djava.awt.headless=true', '-Duser.home=' + output, '-cp', output + path.delimiter + jar, 'CompileVisibility'];
 run('java', [...args, 'src/flash/EasyPlayerVisibility.as', 'src/flash/visibility.abc']);
+run('java', [...args, 'src/flash/EasyMovementInterpolation.as', 'src/flash/movement-interpolation.abc']);
 run('java', [...args, 'src/flash/EasySealedNinja.as', 'src/flash/sealed-ninja.abc']);
 run('java', [...args, 'src/flash/EasyBattleReplay.as', 'src/flash/battle-replay.abc']);
 run('java', [...args, 'src/flash/EasyEscort.as', 'src/flash/escort.abc']);
@@ -33,3 +34,4 @@ run('java', [...args, 'tests/fixtures/VideoProbe.as', 'tests/fixtures/video-prob
 run('java', [...args, 'tests/fixtures/SpeedProbe.as', 'tests/fixtures/speed-probe.abc']);
 run('java', [...args, 'tests/fixtures/RenderProbe.as', 'tests/fixtures/render-probe.abc']);
 run('java', [...args, 'tests/fixtures/visibility/ApplicationData.as', 'tests/fixtures/visibility/game-fixture.abc', ...['SetOtherPlayersBodyVisibleCommand', 'LayoutManager', 'StateBarView', 'UserInfoView', 'VisibilityEye', 'BagUtils', 'GiftCommandEvent', 'WelfareHallPanel', 'GiftPopupEvent', 'BoxManager', 'NewOnlineGiftCommand'].map(name => 'tests/fixtures/visibility/' + name + '.as')]);
+run('java', [...args, 'tests/fixtures/ninja-window/BoxManager.as', 'tests/fixtures/ninja-window/panel.abc', 'tests/fixtures/ninja-window/NinjaSystemWindow.as', 'tests/fixtures/ninja-window/PanelEvent.as']);

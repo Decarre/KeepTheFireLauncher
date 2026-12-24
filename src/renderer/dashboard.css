@@ -1,0 +1,132 @@
+body{--rail:196px;--pad:28px;--ink:#215db7;--sheet:#ffffffbd;--edge:#ffffffdd;--light:#e5efff;--tint:#ffffff52;--shadow:0 6px 20px #24355208;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:60px minmax(0,1fr) 43px;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 92% 2%,white,transparent 66%),linear-gradient(140deg,#f0f4fb,#dce2eb 48%,#eee9e3)!important}
+[data-theme=dark] body{--ink:#8fbfff;--sheet:#202b3aea;--edge:#ffffff19;--light:#334769;--tint:#20293780;background:radial-gradient(ellipse at 96% 0,#283a51,transparent 60%),linear-gradient(135deg,#172334,#141820)!important}
+body [hidden]{display:none!important}
+body>header{grid-area:1/2;padding-left:var(--pad);height:auto}
+.brand{font-size:20px;gap:6px}
+#rail{grid-area:1/1/4/2;display:flex;flex-direction:column;padding:0 14px 10px;gap:9px;background:var(--tint);min-height:0;border-right:1px solid var(--edge)}
+.railBrand{height:60px;display:flex;align-items:center;gap:10px;padding-left:8px;font-size:19px;font-weight:700;flex:none;-webkit-app-region:drag}
+.railBrand img{width:30px}
+#rail svg,.deskLaunch svg,#deskSearch svg,.deskTiles svg{width:18px;height:18px;flex:none}
+#rail nav{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}
+#rail nav::-webkit-scrollbar{width:4px}
+#rail button,#deskSearch,.deskTiles button,.roleRow,#deskResults button,#roleControls button,.deskTitle button{border:0;background:transparent;color:inherit;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 12px;text-align:left}
+#rail button{width:100%;min-height:37px;margin:2px 0;font-size:14px;flex:none}
+#rail button:hover,#deskResults button:hover,.roleRow:hover,.deskTitle button:hover{background:var(--light)}
+#rail button[aria-current=page]{color:var(--ink);background:var(--sheet);font-weight:650;box-shadow:var(--shadow)}
+#rail button[data-page=preferencesPanel]{margin-top:12px}
+#deskSearch{background:var(--sheet);color:var(--sub);flex:none;min-height:36px;border:1px solid var(--edge)}
+#searchAll{background:transparent;font:inherit;color:var(--text);border:none;width:100%;min-width:0;outline:none}
+#deskSearch:focus-within,body button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+#deskMain{grid-area:2/2;height:auto;min-width:0;overflow:auto;padding:0 var(--pad) 12px}
+body>footer{grid-area:3/2;height:auto;padding:0 var(--pad)}
+#deskMain>.settings-panel,#deskResults,#roleRows,.deskTiles button{border-radius:14px;border:1px solid var(--edge);background:var(--sheet);box-shadow:var(--shadow);overflow:hidden;margin:0}
+#deskMain>.settings-panel>summary{display:none}
+#deskMain>.settings-panel>.panel-content{padding:17px 22px 20px}
+#deskMain label.setting-row{min-height:49px;border-bottom:1px solid var(--line)}
+#deskMain .setting-row:focus-within{background:var(--light)}
+#deskMain .settings-panel p{line-height:1.7}
+#deskMain #message:not(:empty){position:sticky;bottom:0;background:var(--panel);padding:10px;border-radius:8px;color:var(--ink);z-index:2}
+.deskHero{overflow:hidden;position:relative;isolation:isolate;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;border-radius:17px;min-height:175px;padding:22px 25px;background:linear-gradient(115deg,#fff,#bbd3ed);border:1px solid var(--edge);color:#182841}
+.deskHero .art{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+[data-theme=dark] .deskHero{background:linear-gradient(120deg,#15233a,#446798);color:#f4f6fe}
+[data-theme=dark] .deskHero .art{opacity:.71}
+.deskHero h1{font-size:25px;font-weight:700;margin:0;letter-spacing:-.5px}
+.deskHero p{font-size:13px;opacity:.83;margin:8px 0 15px}
+.deskLaunch{border:0;background:#2765c8;color:white;padding:11px 22px;display:flex;align-items:center;gap:9px;border-radius:30px;font-weight:650;font-size:14px}
+.deskLaunch:hover{background:#154da3}
+.deskTitle{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;font-weight:650;min-height:24px;font-size:15px}
+.deskTitle button{font-size:13px;color:var(--sub);height:26px}
+.deskTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.deskTiles button{padding:16px 15px;font-weight:600;min-width:0;font-size:14px}
+.deskTiles button:hover,#roleControls button:hover{border-color:var(--ink);color:var(--ink)}
+.deskTiles small{display:block;color:var(--sub);margin-top:5px;font-size:12px;font-weight:400}
+.deskTiles svg{width:23px;height:23px;color:var(--ink)}
+.roleRow{width:100%;display:grid;grid-template-columns:34px 1fr 1fr 75px 1.65fr 90px;gap:10px;font-size:13px;border-radius:0;padding:12px 18px;border-bottom:1px solid var(--line)}
+.roleRow:last-child{border:0}.roleRow span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.initial{display:grid;place-items:center;background:#ffe3d2;color:#a1431b;border-radius:10px;width:33px;height:33px;font-weight:650}
+.roleRow:nth-child(3n+2) .initial{background:#d6eaf4;color:#206786}
+.roleRow:nth-child(3n) .initial{background:#e9defb;color:#624a9e}
+.roleName{font-weight:650}.roleRow .zone,.roleRow .job,.roleRow .state,#roleTip{color:var(--sub);font-size:12px}
+.roleRow .state:before{display:inline-block;content:"";height:7px;width:7px;background:#98a4b2;border-radius:50%;margin-right:6px}
+.online .state:before{background:#24a278}
+.roleAction{justify-self:end;padding:5px 11px;border-radius:20px;background:var(--light);color:var(--ink);font-size:12px}
+#roleControls{display:flex;gap:10px;margin-bottom:15px}
+#roleControls button,#roleControls select{background:var(--sheet);border:1px solid var(--edge);padding:8px 14px;border-radius:10px}
+#roleControls button:disabled{opacity:.55;cursor:default}#roleGroup{max-width:42%;color:var(--text)}#roleGroup option{background:var(--panel)}
+.empty{padding:22px;color:var(--sub);text-align:center;line-height:1.7}
+#deskResults{padding:12px}#deskResults button{width:100%;min-height:45px}
+@media(max-height:700px){#rail button{min-height:32px}.deskHero{min-height:144px;padding:14px 20px}.deskTitle{margin:11px 0 7px}.deskTiles button{padding:12px}.roleRow{padding:8px 12px}}
+@media(max-width:900px){body{--rail:166px;--pad:18px}#rail{padding:0 8px 10px}.deskTiles button{padding:12px 9px;gap:6px}.deskTiles svg{width:17px}.roleRow{grid-template-columns:30px minmax(0,1fr) 1fr 63px minmax(0,1.25fr) 76px;padding:10px;gap:6px}.initial{width:28px;height:28px}}
+@media(max-width:780px){body{--rail:62px;--pad:14px}#rail button span,.railBrand{font-size:0}#rail button{justify-content:center}#rail nav::-webkit-scrollbar{width:2px}#deskSearch{position:relative}#deskSearch input{position:absolute;inset:0;cursor:pointer;padding:0;opacity:0}#deskSearch:focus-within input{width:225px;height:35px;opacity:1;background:var(--panel);z-index:4;border-radius:9px;padding:8px}#deskSearch:focus-within{z-index:5}.deskTiles small{display:none}.deskTiles button{justify-content:center}.brand{font-size:17px}.deskHero .art{left:8%}.roleRow{font-size:12px}.deskTiles{gap:7px}}
+body:not(.deskReady)>main{visibility:hidden}
+.deskSection{margin:16px 0 8px;font-size:14px;color:var(--ink);font-weight:650}
+.deskSection:first-child{margin-top:0}
+#deskMain .panel-content>.setting-row{border-bottom:0}
+body{--sub:#5a677a}
+[data-theme=dark] body{--sub:#afbacd}
+@media(max-width:780px){#rail button{min-width:37px}#rail button span{display:none}.deskHero .art{left:1%}}
+#roleStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+#roleStats div{padding:13px 16px;border-radius:13px;color:var(--sub);font-size:13px;background:var(--sheet);border:1px solid var(--edge)}
+#roleStats b{display:block;font-size:18px;color:var(--text);margin-top:6px}
+@media(max-width:780px){#roleStats div{padding:11px}}
+/* 1.7.14 · task-oriented settings */
+#rail{gap:6px}
+#rail nav{padding-bottom:6px}
+#rail button{min-height:36px;margin:1px 0}
+#rail button[data-page=preferencesPanel]{margin-top:0}
+#rail .railGroup{font-size:11px;color:var(--sub);font-weight:600;letter-spacing:2px;margin:14px 0 4px;padding:0 12px}
+#rail .railGroup:first-child{margin-top:6px}
+#rail button[data-page=releasePanel]{border-top:1px solid var(--edge);margin-top:4px}
+#subNav,#cacheNav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px;background:var(--tint);border:1px solid var(--edge);border-radius:13px;margin:0 0 16px}
+#subNav button,#cacheNav button,#categoryHead button,#taskContext button,.linkNext,#dailyGuide button,#timedGuide button,#taskRecords button{background:transparent;color:var(--sub);border:1px solid transparent;border-radius:9px;font:500 13px 'Microsoft YaHei UI',sans-serif;padding:8px 15px;cursor:pointer}
+#subNav button:hover,#cacheNav button:hover,.linkNext:hover,#categoryHead button:hover,#taskContext button:hover{background:var(--light);color:var(--ink)}
+#subNav button[aria-pressed=true],#cacheNav button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:650;box-shadow:0 2px 5px #1023480d}
+#categoryHead,#taskContext,.infoStrip{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#categoryHead{min-height:31px;margin:0 1px 10px;font-size:13px;line-height:1.6;color:var(--sub)}
+#categoryHead button,#taskContext button{flex:none;font-size:12px;padding:6px 11px;background:var(--sheet);border:1px solid var(--edge);color:var(--ink)}
+#categoryHead button:disabled,#deskMain button:disabled{opacity:.55;cursor:default}
+#deskMain>.settings-panel>.panel-content{padding:12px 22px}
+#deskMain .settings-panel label.setting-row{min-height:58px;padding:12px 0;gap:16px;border:0;border-bottom:1px solid var(--line);font-weight:550;font-size:14px}
+#deskMain .setting-row:last-child{border-bottom:none}
+#deskMain .setting-row:focus-within{background:transparent}
+#deskMain .setting-row:focus-within .setting-caption{color:var(--ink)}
+.settingNote,.noteLine,.infoStrip,#taskContext small{display:block;color:var(--sub);font-weight:400;font-size:12px;line-height:1.7;margin-top:5px;letter-spacing:0}
+.applyTag{display:inline-block;vertical-align:1px;margin-left:9px;font-size:11px;background:var(--light);color:var(--ink);padding:2px 7px;border-radius:6px;font-weight:500}
+#deskMain .setting-controls{align-self:center}
+#deskMain .setting-row .info-button{width:46px;height:30px;font-size:12px;background:transparent;color:var(--sub)}
+#deskMain .setting-row .info-button:hover{color:var(--ink);background:var(--light)}
+#deskMain .setting-row select,#taskRole{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px}
+#deskMain .setting-row select:disabled{opacity:.55}
+#deskMain .setting-row .setting-caption{line-height:1.6}
+#deskMain .linkNext,#dailyGuide button,#timedGuide button,#taskRecords button{color:var(--ink);border:1px solid var(--line);margin:6px 0 10px;white-space:nowrap}
+#deskMain #animTuning{margin:13px 0}
+#animTuning>summary{cursor:pointer;color:var(--ink);font-weight:600;padding:10px 0}
+#deskMain .inlineLinks{display:flex;gap:10px;flex-wrap:wrap}
+.infoStrip{display:flex;background:var(--light);border-radius:10px;padding:10px 14px;color:var(--ink)}
+#deskMain .infoStrip .linkNext{padding:0;border:0;margin:0}
+#effectSettings.blocked .setting-caption{opacity:.65}
+#cacheTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:9px 0 15px}
+#cacheTotals button{display:block;text-align:left;border-radius:11px;background:var(--tint);border:1px solid var(--line);font-size:13px;color:var(--sub);padding:15px}
+#cacheTotals button:hover{border-color:var(--ink)}
+#cacheTotals strong{display:block;font-size:18px;color:var(--text);margin-top:7px}
+#modulePanel .moduleCard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:8px 18px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--tint)}
+#modulePanel .moduleCard label{grid-column:1/-1}
+#modulePanel .moduleCard p{font-size:12px;margin:0}
+#modulePanel .moduleCard .linkNext{margin:8px 0 0;padding:5px 0 5px 12px;border:0}
+#moduleBase{color:var(--ink);font-size:13px}
+#taskContext{background:var(--sheet);padding:13px 17px;border-radius:13px;border:1px solid var(--edge);margin-bottom:14px}
+#taskContext div{flex:1}#taskRole{max-width:52%;min-width:140px}
+.recordLine{display:flex;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.recordLine time{font-size:12px;color:var(--sub);flex:none}
+.isSaving{pointer-events:none;opacity:.7}
+@media(max-width:860px){
+ #subNav button,#cacheNav button{padding:7px 10px;font-size:12px}
+ #deskMain>.settings-panel>.panel-content{padding:10px 15px}
+ #deskMain label.setting-row.setting-field{grid-template-columns:minmax(0,1fr);gap:7px}
+ #deskMain label.setting-row.setting-field .setting-controls{grid-template-columns:46px minmax(0,1fr);width:100%}
+ #taskContext{flex-wrap:wrap}#taskContext div{min-width:150px}
+ #cacheTotals button{padding:10px 8px}
+}
+@media(max-width:780px){#rail .railGroup{font-size:0;margin:6px;border-top:1px solid var(--line)}}
+@media(max-height:700px){#rail .railGroup{margin-top:7px}#rail button{min-height:31px}}
+@media(min-width:861px){#deskMain label.setting-row.setting-field .setting-controls{grid-template-columns:46px minmax(0,210px)}}

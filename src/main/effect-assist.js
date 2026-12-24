@@ -38,6 +38,10 @@ function prime(session, url, job, net = require('electron').net) {
       res.on('data', (chunk) => {
         if (done) return;
         count += chunk.length;
+        if (job.chunks) {
+          if (count <= job.limit) job.chunks.push(chunk);
+          else job.chunks = null;
+        }
         if (count > limit) return finish(Error('size'));
         if (header.length < 8) header = Buffer.concat([header, chunk.slice(0, 8 - header.length)]);
       });
@@ -173,7 +177,7 @@ class EffectAssist {
       if (state.ready.has(url)) continue;
       state.job = {};
       try {
-        await this.read(session, url, state.job);
+        await this.read(session, url, state.job, id);
         if (this.states.get(id) !== state) return;
         state.ready.add(url);
       } catch (error) {
@@ -199,7 +203,7 @@ class EffectAssist {
     state.running = false;
     this.scheduleRetry(id, state);
     if (state.targets.size && this.states.get(id) === state)
-      this.log('技能特效：浏览器已读取 ' + state.ready.size + '/' + state.targets.size + ' 项');
+      this.log('技能特效：已准备 ' + state.ready.size + '/' + state.targets.size + ' 项');
   }
   flash(id, health) {
     const state = this.states.get(id);

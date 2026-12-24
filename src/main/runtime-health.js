@@ -11,6 +11,9 @@ function frameRate(mode,base,visible,working){
 class RuntimeHealth{
  constructor({settings,animations,controllers,app,clock}){
   Object.assign(this,{settings,animations,controllers,app,clock});
+ }
+ start(){
+  if(this.timer)return;
   this.timer=setInterval(()=>this.refresh(),10000);
   this.timer.unref();
  }
@@ -34,8 +37,11 @@ class RuntimeHealth{
  }
  snapshot(){
   const metrics=this.app.getAppMetrics();
-  return {core,jobs:this.clock.jobs.size,memory:Math.round(this.animations.memory/1048576),
-   pending:slots.movies.queue.length+slots.large.queue.length,
+  const flash=metrics.filter(m=>/^(ppapi plugin|pepper plugin)$/i.test(m.type)&&m.memory)
+   .map(m=>({pid:m.pid,memory:Math.round(m.memory.workingSetSize/1024)}));
+  return {core,flash,jobs:this.clock.jobs.size,memory:Math.round(this.animations.memory/1048576),
+   pending:slots.movies.queue.length+slots.large.queue.length+(this.animations.pendingEffects?.size||0),
+   diskFiles:this.animations.records?.size||0, localHits:this.animations.hits||0, cacheSaves:this.animations.saves||0,
    tabs:[...this.controllers].filter(([g])=>!g.isDestroyed()).map(([g,c])=>{
     const m=metrics.find(x=>x.pid===g.getOSProcessId());
     return {id:g.id,ready:c.hasAuthenticatedPlayer(),visible:c.visible(),rate:this.rate(g),
@@ -43,6 +49,6 @@ class RuntimeHealth{
      task:c.dailyQueue.summary,features:[...(c.resource?.health||[['游戏接口','初始化失败']])]};
    })};
  }
- stop(){clearInterval(this.timer);}
+ stop(){clearInterval(this.timer);this.timer=null;}
 }
 module.exports={RuntimeHealth,frameRate};

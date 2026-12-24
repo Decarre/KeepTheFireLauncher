@@ -25,6 +25,10 @@ class AnimationCache {
     this.log = log;
     this.assist = new (require('./effect-assist').EffectAssist)(this.dir, settings, log);
     this.fetch = fetch;
+    this.assist.read = this.prepareEffect.bind(this);
+    this.prime = require('./effect-assist').prime;
+    this.pendingEffects = new Map();
+    this.misses = this.deferred = this.hotReads = this.diskReads = 0;
     this.records = new Map();
     this.pins = new Set();
     this.clients = new Map();
@@ -36,10 +40,65 @@ class AnimationCache {
     this.generation = 0;
   }
   get enabled() {
-    return !this.closed && this.settings.get('animationCache');
+    return !this.closed && !this.suspended && this.settings.get('animationCache');
   }
   get focus() {
-    return !this.closed && !this.enabled && this.settings.get('animationAssist');
+    return !this.closed && !this.suspended && !this.enabled && this.settings.get('animationAssist');
+  }
+  get serving() {
+    return this.enabled || (this.focus && 'effects');
+  }
+  async prepareEffect(session, url, request, id) {
+    const key = parseAsset(url)?.key;
+    const state = this.clients.get(id);
+    const target = state?.wanted.get(key);
+    if (!this.focus || !key?.startsWith('assets/battle/effect/') || target?.url !== url) throw Error('stale');
+    const job = { ...target, generation: this.generation };
+    const old = this.records.get(key);
+    if (old && !old.invalid && old.url === url && old.release === target.release &&
+        (!target.expected || target.expected === old.size) && old.size <= 8 * MB) {
+      try {
+        if (!this.hot.has(url)) {
+          // Cold reads are verified on demand when the working set is full.
+          if (!this.settings.get('animationPreload') || this.memory + 4 * Math.ceil(old.size / 3) >
+              (this.runtimeCap ?? this.settings.get('animationMemoryMB') * MB)) return;
+          const body = await this.read(old);
+          if (!this.active(job) || job.generation !== this.generation) return;
+          this.keepHot(old, body);
+        }
+        const owners = this.mergeOwners(old, job);
+        if (owners.length !== old.owners.length) { old.owners = owners; this.persist(); }
+        return;
+      } catch (_) { old.invalid = true; this.evict(url); }
+    }
+    // Share one in-flight response per exact URL, never wait in the game request path.
+    const pending = this.pendingEffects.get(url);
+    if (pending) return pending;
+    const work = this.captureEffect(session, job, request);
+    this.pendingEffects.set(url, work);
+    try { await work; }
+    finally { if (this.pendingEffects.get(url) === work) this.pendingEffects.delete(url); }
+  }
+  async captureEffect(session, job, request) {
+    const free = require('os').freemem();
+    request.limit = Math.min(free < 1024 * MB ? MB : 8 * MB, this.cap - this.used);
+    if (request.limit > 0 && this.pendingEffects.size < 2) request.chunks = [];
+    const size = await this.prime(session, job.url, request);
+    if (!this.active(job) || job.generation !== this.generation) return;
+    if (!request.chunks) { this.deferred++; return; }
+    const res = require('stream').Readable.from(request.chunks);
+    request.chunks = null;
+    res.statusCode = 200;
+    res.headers = { 'content-length': size };
+    try { await this.prepare(job, res); }
+    catch (_) { this.errors++; this.log('技能特效：本地保存失败，继续使用游戏加载'); }
+  }
+  keepHot(item, body) {
+    if (this.settings.get('animationPreload') && !this.hot.has(item.url) &&
+        this.memory + body.length <= (this.runtimeCap ?? this.settings.get('animationMemoryMB') * MB)) {
+      this.hot.set(item.url, { url: item.url, key: item.key, body });
+      this.memory += body.length;
+    }
   }
   get cap() {
     return this.settings.get('animationLimitMB') * MB;
@@ -121,6 +180,7 @@ class AnimationCache {
   }
   reset() {
     this.assist.reset();
+    this.pendingEffects.clear();
     clearInterval(this.timer);
     this.wake?.();
     this.timer = null;
@@ -130,7 +190,7 @@ class AnimationCache {
     this.memory = 0;
     if (this.running) this.running.cancel?.();
     for (const state of this.clients.values()) {
-      state.nextScan = 0;
+      state.nextScan = state.retryAt = state.waitCount = 0;
       state.key = '';
       state.wanted.clear();
       state.roster.clear();
@@ -144,7 +204,7 @@ class AnimationCache {
   }
   configure() {
     this.reset();
-    for (const state of this.clients.values()) state.controller.resource?.setAnimationEnabled(this.enabled);
+    for (const state of this.clients.values()) state.controller.resource?.setAnimationEnabled(this.serving);
     this.start();
   }
   report(state, status) {
@@ -160,19 +220,29 @@ class AnimationCache {
       this.load();
       for (const [id, state] of this.clients) {
         const c = state.controller;
-        if (!c.loginConfirmed || c.stopped || !c.readyContexts.size) {
+        // A tab can finish reloading between ticks. Never reuse the former page's roster.
+        const context = c.readyContexts.size === 1 ? c.readyContexts.values().next().value : undefined;
+        if (!c.loginConfirmed || c.stopped || context === undefined || state.context !== context) {
+          state.context = context;
+          state.rosterStatus = '';
           this.assist.remove(id);
-          this.report(state, c.loginConfirmed ? '等待游戏画面就绪' : '等待登录确认');
+          state.retryAt = state.waitCount = state.nextScan = 0;
+
           state.key = '';
           state.roster.clear();
           state.wanted.clear();
           state.seen.clear();
-          continue;
+          if (!c.loginConfirmed || c.stopped || context === undefined) {
+            this.report(state, c.loginConfirmed ? '等待唯一游戏画面就绪' : '等待登录确认');
+            continue;
+          }
         }
+        if (state.retryAt && Date.now() < state.retryAt) continue;
         if (this.focus && state.key && !state.uncertain && Date.now() < state.nextScan) {
           const check = await c.battleReplays.call('effectHealth', state.key).catch(() => null);
           if (generation !== this.generation) return;
-          if (this.clients.get(id) !== state || c.stopped || !c.loginConfirmed) continue;
+          if (this.clients.get(id) !== state || c.stopped || !c.loginConfirmed ||
+              c.readyContexts.size !== 1 || !c.readyContexts.has(context)) continue;
           if (check?.status === 'same') {
             this.assist.flash(id, check.health);
             continue;
@@ -181,28 +251,39 @@ class AnimationCache {
         const now = Date.now(),
           scan = this.settings.get('animationScanMS');
         // Carry fractional intervals (e.g. 4.5s over 1s ticks) without accumulating drift.
-        state.nextScan = state.nextScan && now - state.nextScan < scan ? state.nextScan + scan : now + scan;
+        state.nextScan = state.nextScan && now >= state.nextScan && now - state.nextScan < scan ? state.nextScan + scan : now + scan;
         state.uncertain = true;
         const result = await c.battleReplays
           .call(this.focus ? 'effectAssist' : 'animationRoster', state.key)
           .catch(() => null);
         if (generation !== this.generation) return;
-        if (c.stopped || !c.loginConfirmed || this.clients.get(id) !== state) continue;
+        if (c.stopped || !c.loginConfirmed || this.clients.get(id) !== state ||
+              c.readyContexts.size !== 1 || !c.readyContexts.has(context)) continue;
+        if (!result || !['same', 'ok'].includes(result.status)) {
+          state.waitCount = Math.min(4, (state.waitCount || 0) + 1);
+          state.retryAt = Date.now() + Math.min(10000, 1000 * 2 ** state.waitCount);
+          state.nextScan = 0;
+        } else {
+          state.retryAt = state.waitCount = 0;
+        }
         if (!result) {
           this.report(state, '暂时无法读取阵容，将自动重试');
           continue;
         }
         if (result.status === 'same') {
+          if (state.rosterStatus) this.report(state, state.rosterStatus);
           state.uncertain = false;
           if (this.focus) this.assist.flash(id, result.health);
           continue;
         }
         if (result.status === 'ok' && Array.isArray(result.rows)) {
           this.update(state, result);
+          state.rosterStatus = state.status;
           state.uncertain = false;
         } else if (result.status === 'waiting') {
           this.assist.remove(id);
-          this.report(state, result.stage === 'model' ? '等待角色资料' : '等待普通阵容上阵信息');
+          this.report(state, result.stage === 'model' ? '等待角色资料' :
+            result.stage === 'members' ? '已读取阵位，等待忍者资料' : '等待己方阵容，自动重查中');
           state.key = '';
           state.roster.clear();
           state.wanted.clear();
@@ -271,7 +352,7 @@ class AnimationCache {
         const owners = item.owners.filter((o) => roster.has(o.id));
         if (owners.length) wanted.set(item.key, { ...parseAsset(item.url), owners, release: result.version });
       }
-    if (this.focus && !result.skillReady) {
+    if (this.focus && (!result.skillReady || result.partial)) {
       for (const item of this.assist.previous(result.version, roster)) {
         const old = wanted.get(item.key);
         if (!old || old.url === item.url) wanted.set(item.key, item);
@@ -293,8 +374,10 @@ class AnimationCache {
         '己方 ' +
           [...roster.keys()].filter((k) => k !== 'shared').length +
           ' 人' +
+          (result.source === 'self' ? ' · 角色阵容' : '') +
+          (result.partial ? ' · 等待完整忍者资料' : '') +
           (result.skillReady
-            ? ' · 已解析技能配置'
+            ? (targets.length ? ' · 已解析技能配置' : ' · 等待技能资源地址')
             : targets.length
               ? ' · 复用同版本资源索引'
               : ' · 等待首次战斗配置')
@@ -361,7 +444,7 @@ class AnimationCache {
   }
   active(job) {
     return (
-      this.enabled &&
+      (this.enabled || (this.focus && job.key.startsWith('assets/battle/effect/'))) &&
       !job.cancelled &&
       [...this.clients.values()].some((s) => s.wanted.get(job.key)?.url === job.url)
     );
@@ -434,14 +517,11 @@ class AnimationCache {
     )
       return;
     const body = await this.read(item);
-    if (this.active(job) && job.generation === this.generation && !this.hot.has(item.url) && this.memory+body.length<=(this.runtimeCap??this.settings.get("animationMemoryMB")*MB)) {
-      this.hot.set(item.url, { url: item.url, key: item.key, body });
-      this.memory += body.length;
-    }
+    if (this.active(job) && job.generation === this.generation) this.keepHot(item, body);
   }
-  async prepare(job) {
+  async prepare(job, captured) {
     const old = this.records.get(job.key);
-    if (old && !old.invalid && old.url === job.url && (!job.expected || old.size === job.expected)) {
+    if (!captured && old && !old.invalid && old.url === job.url && (!job.expected || old.size === job.expected)) {
       try {
         await this.warm(old, job);
         if (job.generation !== this.generation) return;
@@ -459,7 +539,7 @@ class AnimationCache {
     if (this.used >= this.cap && !old) return;
     if (job.expected && job.expected + this.used - (old?.size || 0) > this.cap) return;
     job.downloaded = true;
-    const res = await this.fetch(job.url, job);
+    const res = captured || await this.fetch(job.url, job);
     const size = Number(res.headers['content-length']);
     if (
       res.statusCode !== 200 ||
@@ -541,15 +621,20 @@ class AnimationCache {
   }
   async lookup(id, url) {
     const asset = parseAsset(url);
-    if (!this.enabled || !asset || this.clients.get(id)?.wanted.get(asset.key)?.url !== url) return null;
+    const client = this.clients.get(id);
+    if (!this.serving || !asset || client?.wanted.get(asset.key)?.url !== url || client.uncertain ||
+        (this.focus && !asset.key.startsWith('assets/battle/effect/'))) return null;
     const item = this.records.get(asset.key);
-    if (!item || item.invalid || item.url !== url) return null;
+    if (!item || item.invalid || item.url !== url || (this.focus && item.release !== client.release)) {
+      this.misses++;
+      return null;
+    }
     const expected = this.clients.get(id).wanted.get(asset.key).expected;
     if (expected && item.size !== expected) return null;
     const warm = this.hot.get(url);
-    if (warm) return warm.body;
+    if (warm) { this.hotReads++; return warm.body; }
     // No waiting for a download or prefetch. A cold disk read has a short deadline.
-    if (this.cold || item.size > 8 * MB || this.running?.url === url) return null;
+    if (this.cold || item.size > 8 * MB || this.running?.url === url) { this.deferred++; return null; }
     this.cold = true;
     const generation = this.generation;
     const read = this.read(item)
@@ -561,7 +646,10 @@ class AnimationCache {
         this.cold = false;
       });
     const body = await Promise.race([read, new Promise((resolve) => setTimeout(() => resolve(null), 35))]);
-    return generation === this.generation && this.active(item) ? body : null;
+    if (!body) { this.deferred++; return null; }
+    this.diskReads++;
+    return generation === this.generation && this.active(item) && this.clients.get(id) === client &&
+      !client.uncertain && client.wanted.get(asset.key)?.url === url && this.records.get(asset.key) === item ? body : null;
   }
   list() {
     this.load();
@@ -606,7 +694,7 @@ class AnimationCache {
       hits: this.hits,
       saves: this.saves,
       errors: this.errors,
-      pending: this.queue.size + (this.running ? 1 : 0),
+      pending: this.pendingEffects.size + this.queue.size + (this.running ? 1 : 0),
       ready: !waiting && [...current.keys()].some((id) => id !== 'shared'),
     };
   }
@@ -643,7 +731,15 @@ class AnimationCache {
     const token = digest(JSON.stringify([action, id, changes, [...files]]));
     return { remove, preview: { token, bytes, count: files.size, entries: changes.length } };
   }
+  async rescan() {
+    for (const state of this.clients.values()) {
+      state.retryAt = state.nextScan = 0;
+    }
+    await this.tick();
+    return this.list();
+  }
   manage(action, id, token) {
+    if (action === 'rescan') return this.rescan();
     const info = this.list();
     if (action === 'list') return info;
     const selected = info.groups.find((g) => g.id === id);
@@ -678,6 +774,7 @@ class AnimationCache {
       this.records = before;
       throw error;
     }
+    if (this.focus) this.generation++;
     for (const [url, job] of this.queue) {
       if (job.owners.every((owner) => remove.has(owner.id))) this.queue.delete(url);
     }

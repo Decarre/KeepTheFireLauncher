@@ -76,7 +76,11 @@
   if(!health.open)return;
   try{
    const h=await window.easyIPC.invoke('runtime-health');
-   const rows=['待调度 '+h.jobs+' 项 · 动画缓存 '+h.memory+' MB · 资源排队 '+h.pending+' 项'];
+   el('lagToggle').textContent=h.diagnostics?'暂停诊断':'恢复诊断';
+   el('lagMark').disabled=!h.diagnostics;
+   const rows=['待调度 '+h.jobs+' 项 · 战斗资源内存缓存 '+h.memory+' MB · 资源排队 '+h.pending+' 项'];
+   rows.push('磁盘战斗资源 '+h.diskFiles+' 项 · 本次写入 '+h.cacheSaves+' 项 · 本地命中 '+h.localHits+' 次');
+   for(const m of h.flash||[])rows.push('Flash 进程 '+m.pid+' · 工作集 '+m.memory+' MB');
    if(!h.tabs.length)rows.push('打开游戏后可查看各标签的资源适配情况。');
    if(h.core)rows.push('共享核心 '+h.core.version+' · 配置 v'+h.core.profileVersion+' · 已登记 '+h.core.count+' 项功能');
    for(const t of h.tabs){
@@ -85,6 +89,15 @@
    }
    el('healthRows').textContent=rows.join('\n');
   }catch(e){el('healthRows').textContent=e.message;}
+ }
+ for(const [id,op] of [['lagMark','mark'],['lagOpen','open'],['lagToggle','toggle']]){
+  const button=el(id);
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{el('lagResult').textContent=await window.easyIPC.invoke('stutter-log',op);}
+   catch(e){el('lagResult').textContent=e.message;}
+   finally{button.disabled=false;refresh();if(op==='toggle')window.moduleCenter.refresh();}
+  };
  }
  let timer;
  for(const panel of [sync,health])panel.ontoggle=()=>{

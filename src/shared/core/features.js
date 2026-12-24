@@ -1,6 +1,6 @@
 'use strict';
 const catalog=require('../daily-tasks');
-const version='1.7.0';
+const version='1.7.14';
 const profileVersion=1;
 const KEYS={'sealed-ninja':'sealedNinja','team-dungeon':'teamDungeon',abundance:'abundance','ninja-quiz':'ninjaQuiz',survival:'survival','ranked-battle':'rankedBattle',befall:'befall',wanted:'wanted','weekend-pursuit':'weekendPursuit',escort:'escort','arena-ranked':'arena','arena-casual':'arena','arena-first-win':'arena','double-arena':'arena'};
 
@@ -35,6 +35,10 @@ for(const [id,label,capability,scope] of [
  ['sync.plans','加密配置同步','storage.webdav','device'],
  ['backup.local','本机加密备份','windows.dpapi','desktop'],
  ['desktop.windows','多开与后台帧率','windows.guest','desktop'],
+ ['desktop.dashboard','角色与窗口管理','windows.guest','desktop'],
+ ['desktop.modules','模块管理中心','windows.modules','desktop'],
+ ['desktop.diagnostics','卡顿诊断','windows.metrics','desktop'],
+ ['desktop.updates','在线更新','windows.releases','desktop'],
  ['desktop.hyol','签到助手','windows.exe','desktop'],
  ['desktop.record','操作录制与回放','windows.input','desktop']
 ])add(id,label,capability,scope);

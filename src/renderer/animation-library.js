@@ -45,19 +45,22 @@
     const mode = el('animationMode').value;
     const enabled = mode === 'full',
       focus = mode === 'assist';
-    el('animFullOptions').hidden = !enabled;
+    el('animFullOptions').hidden = el('animOrder').hidden = !enabled;
     el('animAssistOptions').hidden = !focus;
-    el('animStorage').hidden = !enabled;
+    el('animStorage').hidden = mode === 'off';
     el('animTuning').hidden = mode === 'off';
     el('animUnused').title = info.ready ? '' : '等待所有已登录账号完成阵容识别';
     const k = info.assist;
     if (focus)
-      el('animSummary').textContent =
-        '技能特效预读 ' + k.ready + ' / ' + k.count + ' 项 · 游戏缓存命中 ' + k.hits + ' 次';
-    el('animUsage').hidden = focus;
+      el('animSummary').textContent = '磁盘 ' + size(info.used) + ' / ' + size(info.cap) +
+        ' · 本地命中 ' + info.hits + ' 次 · 浏览器命中 ' + k.hits + ' 次';
+    el('animUsage').hidden = false;
     note.textContent = focus
       ? [
           info.status || '等待游戏阵容',
+          '已准备 ' + k.ready + ' / ' + k.count + ' 项，本次写入 ' + info.saves + ' 项',
+          info.errors ? '保存失败 ' + info.errors + ' 项' : '',
+          info.used >= info.cap ? '已达磁盘上限' : '',
           k.flashReady || k.pending ? 'Flash 就绪 ' + k.flashReady + ' 项，等待 ' + k.pending + ' 项' : '',
           k.retries ? '已补请求 ' + k.retries + ' 次' : '',
           k.failed ? '失败 ' + k.failed + ' 项' : '',
@@ -145,15 +148,16 @@
     }, 3000);
   }
   el('cachePanel').addEventListener('toggle', watch);
+  el('effectsPanel').addEventListener('toggle',()=>{if(el('effectsPanel').open)reload();});
   document.addEventListener('visibilitychange', watch);
-  el('animRefresh').onclick = reload;
+  el('animRefresh').onclick = () => refresh('rescan').catch(fail);
   document.addEventListener('animation-settings-updated', reload);
   el('animUnused').onclick = () => confirmRemoval('unused').catch(fail);
   el('animClear').onclick = () => confirmRemoval('clear').catch(fail);
   el('animCap').onsubmit = async (event) => {
     event.preventDefault();
     try {
-      await api.invoke('set-setting', 'animationLimitMB', el('animMB').valueAsNumber);
+      window.SettingsLayout.update(await api.invoke('set-setting', 'animationLimitMB', el('animMB').valueAsNumber));
       await refresh();
     } catch (e) {
       fail(e);

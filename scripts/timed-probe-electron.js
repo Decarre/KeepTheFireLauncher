@@ -10,8 +10,22 @@ const settings = new Settings(paths.settings);
 settings.set('flashChoice', process.argv.includes('--flash32') ? 'bundled' : 'system');
 configureRuntime(app, settings, (...parts) => path.join(root, 'resources', ...parts));
 const controls=process.argv.includes('--controls');
+function withFrameRate(movie) {
+  const helper=require('../src/main/visibility-swf').tag(82,Buffer.concat([
+    Buffer.alloc(5),fs.readFileSync(path.join(root,'src/flash/frame-rate.abc'))
+  ]));
+  const panel=require('../src/main/visibility-swf').tag(82,Buffer.concat([
+    Buffer.alloc(5),fs.readFileSync(path.join(root,'tests/fixtures/ninja-window/panel.abc'))
+  ]));
+  const start=8+Math.ceil((5+(movie[8]>>3)*4)/8)+4+6;
+  assert.equal(movie.toString('ascii',0,3),'FWS');
+  assert.equal(movie.readUInt16LE(start-6),(69<<6)|4);
+  const out=Buffer.concat([movie.subarray(0,start),helper,panel,movie.subarray(start)]);
+  out.writeUInt32LE(out.length,4);
+  return out;
+}
 const bytes = controls ? require('../src/main/visibility-swf').injectBridge(
-  fs.readFileSync(path.join(root,'.cache/timed-probe/buttons.swf'))) : require('./visibility-fixture').patchedVisibilityMovie();
+  withFrameRate(fs.readFileSync(path.join(root,'.cache/timed-probe/buttons.swf')))) : require('./visibility-fixture').patchedVisibilityMovie();
 const server = http.createServer((req, res) => {
   if (req.url === '/fixture.swf') { res.setHeader('Content-Type', 'application/x-shockwave-flash'); res.end(bytes); }
   else res.end('<!doctype html><embed id="movie" src="/fixture.swf" type="application/x-shockwave-flash" allowscriptaccess="always" width="400" height="300">');
@@ -39,6 +53,28 @@ app.whenReady().then(async () => {
     if(ready.length===5){
       console.log(ready.join(','));
       if(controls){
+        const rate=op=>movie('mockRate("'+op+'")');
+        for (const [op,expected] of [['init',30],[60,60],
+          ['show',30],['show',30],['on',30],['hide',30],['off',60],
+          ['show',30],[15,15],[60,30],['hide',60],['hide',60],
+          ['on',30],['on',30],[60,30],['off',60],
+          ['slow',12],['on',12],['normal',30],[15,15],['off',15],[0,30],['on',30],[60,30],['off',60],[0,30]]) {
+          if (op==='show'||op==='hide') assert.equal(await movie('mockPanel('+(op==='show')+')'),true);
+          if (typeof op==='number') assert.equal(await movie('easyGameFrameRate('+op+')'),true);
+          assert.equal(await rate(typeof op==='number'?'read':op),expected,String(op));
+        }
+        console.log('PASS ninja window, native AI events, 60 FPS restore, slow motion and background target');
+        const fox=action=>movie('easyBossActivity("fox","'+action+'",0,"",0)');
+        assert.equal(await movie('mockFox(10,0)'),0);
+        assert.equal(await fox('state'),'uninitialized');
+        assert.equal(await fox('enter'),'sent');
+        assert.equal(await movie('mockFox(1602001,1)'),1);
+        assert.equal(await fox('state'),'inside:1602001');
+        assert.equal(await fox('enter'),'changed');
+        assert.equal(await movie('mockFox(10,3)'),1);
+        assert.equal(await fox('enter'),'closed');
+        assert.equal(await movie('mockFox(31,0)'),1);
+        console.log('PASS fox cold entry, map confirmation, duplicate and closed guards');
         const show=mode=>movie('mockControls("'+mode+'")');
         const detect=()=>movie('easyBossActivity("beast","control",31,"",0)');
         const press=view=>movie('easyBossActivity("beast","press",31,"'+view+'",7)');

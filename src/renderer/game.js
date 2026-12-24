@@ -1524,6 +1524,14 @@
       addTab(accountTabName(account), account);
     });
 
+    ipcRenderer.on('dashboard-select', (_event, guestId, panel) => {
+      const tab=tabs.find(t=>guestIdFor(t)===guestId);
+      if(!tab?._authenticated)return;
+      switchTab(tab.id);
+      if(activeGuestId()!==guestId)return;
+      if(panel==='daily'&&dailyEnabled)btnDaily.click();
+      if(panel==='timed')btnTimed.click();
+    });
     ipcRenderer.on('game-authenticated', (_event, guestId, identity) => {
       const tab = tabs.find(tab => guestIdFor(tab) === guestId);
       if (!tab) return;

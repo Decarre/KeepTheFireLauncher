@@ -85,12 +85,63 @@ package {
    if (!model) {
     try { model=cls("ninja.model.NinjaModel")["instance"].model; } catch (missing:Error) {}
    }
-   if (!model) return json({status:"waiting",stage:"model"});
+   // Before the ninja panel initializes, the local player's formation can already be populated.
    var formation:Object = null;
-   try {
-    var formType:Class=cls("serverProto.formation.FormationType");
-    formation=model.getFormation(formType["DEFAULT_FORMATION"]);
-   } catch (noFormType:Error) { formation=model.getFormation(0); }
+   var player:Object=null;
+   try { player=app.selfInfo; } catch (missingSelf:Error) {}
+   if (model) {
+    try {
+     var formType:Class=cls("serverProto.formation.FormationType");
+     formation=model.getFormation(formType["DEFAULT_FORMATION"]);
+    } catch (noFormType:Error) { try { formation=model.getFormation(0); } catch(noDefault:Error) {} }
+   }
+   var source:String="model";
+   if ((!formation || !formation.arranges || !formation.arranges.length) && player && "formationInfo" in player && player.formationInfo && player.formationInfo.arranges && player.formationInfo.arranges.length) {
+    formation=player.formationInfo;
+    source="self";
+   }
+   var members:Array=[];
+   var slots:Object=formation && formation.arranges ? formation.arranges : [];
+   if (slots.length>9) return json({status:"waiting",stage:"formation"});
+   var local:Object=null;
+   var partial:Boolean=false;
+   for each (var slot:Object in slots) {
+    if (!slot) continue;
+    var n:Object=null;
+    var expected:int=("ninjaId" in slot) ? int(slot.ninjaId) : 0;
+    if (model) try { n=model.getNinja(slot.sequence); } catch (noSlot:Error) {}
+    if (n && expected>0 && n.id!=expected) n=null;
+    if (!n && player && "ninjaInfoList" in player) {
+     if (!local) {
+      local={};
+      for each (var own:Object in player.ninjaInfoList) if (own && own.id) local[own.sequence]=own;
+     }
+     n=local[slot.sequence];
+     if (n && expected>0 && n.id!=expected) n=null;
+    }
+    if (!n && expected>0) {
+     var baseCfg:Object=null;
+     try { baseCfg=cls("skill.config.NinjaSkillConfig")["instance"].getNinjaSkillCfg(expected); } catch(noBase:Error) {}
+     n={id:expected,fashionId:("fashionId" in slot ? slot.fashionId : 0),majorSpecialSkill:0,beastKathaSkillId:0,ninjaSkillCFG:baseCfg};
+     partial=true;
+    }
+    if (n && n.id) members.push(n);
+    else return json({status:"waiting",stage:"members"});
+   }
+   if (!members.length && player && "ninjaInfoList" in player && player.ninjaInfoList) {
+    for each (var active:Object in player.ninjaInfoList) {
+     if (active && active.id && "isInFormation" in active && active.isInFormation) members.push(active);
+    }
+    if (members.length) source="self";
+   }
+   if (!members.length && model) {
+    try {
+     for each (var candidate:Object in model.list) {
+      if (candidate && candidate.id && candidate.isInFormation) members.push(candidate);
+     }
+    } catch (noMembers:Error) {}
+   }
+   if (!members.length || members.length>9) return json({status:"waiting",stage:model ? "formation" : "model"});
    var files:Class = cls("com.tencent.morefun.framework.loader.FileManager");
    var roles:Class; var skills:Class; var effects:Class;
    var prefix:String = "com.tencent.morefun.naruto.plugin.motion.manager.";
@@ -98,24 +149,7 @@ package {
    try { skills=cls(prefix+"skill.SkillConfig"); effects=cls(prefix+"effect.data.EffectConfig"); } catch (noSkills:Error) {}
    var roleReady:Boolean = roles && roles["inited"];
    var skillReady:Boolean = skills && effects && skills["inited"] && effects["inited"];
-   var members:Array = [];
-   var key:String = String(assist)+":"+String(app.globelInfo.version)+":"+(formation ? formation.formationIndex : -1)+":"+roleReady+":"+skillReady;
-   var slots:Object=formation && formation.arranges ? formation.arranges : [];
-   for each (var slot:Object in slots) {
-    if (!slot) continue;
-    try {
-     var n:Object = model.getNinja(slot.sequence);
-     if (n && n.id) members.push(n);
-    } catch (noSlot:Error) {}
-   }
-   if (!members.length) {
-    try {
-     for each (var candidate:Object in model.list) {
-      if (candidate && candidate.id && candidate.isInFormation) members.push(candidate);
-     }
-    } catch (noMembers:Error) {}
-   }
-   if (!members.length || members.length>9) return json({status:"waiting",stage:"formation"});
+   var key:String = String(assist)+":"+String(app.globelInfo.version)+":"+source+":"+partial+":"+(formation ? formation.formationIndex : -1)+":"+roleReady+":"+skillReady;
    for each (var unit:Object in members) {
     key += ":"+unit.id+"-"+unit.fashionId+"-"+unit.majorSpecialSkill;
     if (skillReady) {
@@ -212,7 +246,7 @@ package {
     }
     trackedEffects=unique;
    }
-   lastAssetSnapshot=json({status:"ok",key:key,skillReady:skillReady,version:String(app.globelInfo.version),rows:rows});
+   lastAssetSnapshot=json({status:"ok",key:key,source:source,partial:partial,skillReady:skillReady,version:String(app.globelInfo.version),rows:rows});
    lastAssetKey=key;
    return lastAssetSnapshot;
   }

@@ -23,7 +23,7 @@ const { RequestRouter } = require('./request-router');
 const shortcutKeys = require('../renderer/shortcut-keys');
 const THEMES = require('./themes');
 const { title: usageNoticeTitle, paragraphs: usageNotice } = require('./usage-notice');
-const { checkForUpdate } = require('./update-check');
+const { Updates } = require('./online-updates');
 const { OFFICIAL, QQGAME, attachLoginMemory } = require('./game-runtime');
 const easyplusplus = require('./easyplusplus-launch');
 const easyplusplusControl = require('./easyplusplus-control');
@@ -51,6 +51,7 @@ function start({ app, paths, settings, resource, backups }) {
     }
   }
   const games = new Set();
+  const desk=require('./role-dashboard').createDashboard();
   const guests = new Map();
   const selectedGuests = new Map();
   const visibleGuests = new WeakMap();
@@ -58,7 +59,8 @@ function start({ app, paths, settings, resource, backups }) {
   const taskClock=new (require('./task-clock').TaskClock)(undefined,()=>log('任务调度异常，请检查当前任务'));
   const activities = new (require('./timed-activities').Activities)(path.join(paths.root,'timed-activities.json'),()=>settings.get('autoFairyActivity'),taskClock);
   let recorder;
-  let updateCheck, updateShown = false;
+  const stable=app.isPackaged && !/-Test\.exe$/i.test(process.execPath);
+  const updates=new Updates(version,undefined,stable);
   const activeGuest = () => {
     for(const win of games)if(!win.isDestroyed() && win.isFocused() && win.isVisible() && !win.isMinimized())return selectedGuests.get(win);
     return null;
@@ -67,22 +69,32 @@ function start({ app, paths, settings, resource, backups }) {
   const renderScales = new Map();
   const visibilityControllers = new Map();
   const health=new (require('./runtime-health').RuntimeHealth)({settings,animations,controllers:visibilityControllers,app,clock:taskClock});
+  const {StutterLog,collect}=require('./stutter-log');
+  const lag=new StutterLog({directory:paths.logs,metrics:()=>collect(health)});
   const fpsWindows = new WeakSet();
   const fpsGuests = new WeakMap();
   function syncFpsMonitor(win) {
     if (win.isDestroyed()) return;
     const previous = fpsGuests.get(win);
-    const id = fpsWindows.has(win) && win.isVisible() && !win.isMinimized() ? visibleGuests.get(win) : null;
+    const id = (lag.enabled || fpsWindows.has(win)) && win.isVisible() && !win.isMinimized() ? visibleGuests.get(win) : null;
     const next = id && [...(guests.get(win) || [])].find(guest => guest.id === id);
-    if (previous === (next || undefined)) return;
+    if (previous === (next || undefined)) {
+      if (next && lag.enabled) lag.watch(next.id);
+      return;
+    }
+    if (previous) lag.forget(previous.id);
     if (previous) visibilityControllers.get(previous)?.setFpsVisible(false);
     fpsGuests.delete(win);
     if (next) {
       fpsGuests.set(win, next);
+      lag.watch(next.id);
       visibilityControllers.get(next)?.setFpsVisible(true);
     }
     win.webContents.send('game-fps', next?.id, null);
   }
+  const modules=require('./modules').desktopModules({settings,health,lag,animations,updates,
+    sync:()=>{for(const win of games)syncFpsMonitor(win);}
+  });
   const replayStore=new (require('./battle-replays').BattleReplays)(path.join(paths.root,'replays'),()=>broadcast('battle-replays-changed'));
   let dailyPlans,ledger,plansChanged;
   function plans(){
@@ -175,7 +187,9 @@ function start({ app, paths, settings, resource, backups }) {
   }
   function showLauncher() {
     if (launcher && !launcher.isDestroyed()) { if (launcher.isMinimized()) launcher.restore(); launcher.show(); launcher.focus(); return launcher; }
-    launcher = makeWindow({ width: 480, height: 740, minWidth: 480, minHeight: 600, show: true });
+    const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
+    launcher = makeWindow({width:Math.min(1020,area.width),height:Math.min(748,area.height),
+      minWidth:Math.min(580,area.width),minHeight:Math.min(510,area.height),show:true});
     const window = launcher;
     window.loadFile(renderer('launcher.html')).then(() => {
       if (!quitting && !window.isDestroyed()) {
@@ -207,6 +221,7 @@ function start({ app, paths, settings, resource, backups }) {
     games.add(win); guests.set(win, new Set());
     let startupTimer;
     let firstPaint = false;
+    desk.track(win,initialAccountIds);
     let tabsReady = initialAccountIds.length === 0;
     const reveal = () => {
       if (!firstPaint || !tabsReady || quitting || win.isDestroyed()) return;
@@ -294,7 +309,9 @@ function start({ app, paths, settings, resource, backups }) {
         skillTooltipScrollEnabled: () => settings.get('skillTooltipScroll'),
         combatChangeDetailsEnabled: () => settings.get('combatChangeDetails'),
         gameFrameRate: () => health.rate(guest),
-        onFps: fps => { if (!win.isDestroyed() && fpsGuests.get(win) === guest) win.webContents.send('game-fps', guest.id, fps); },
+        onFps: fps => {
+          if (!guest.isDestroyed()) lag.frame(guest.id, fps);
+          if (!win.isDestroyed() && fpsWindows.has(win) && fpsGuests.get(win) === guest) win.webContents.send('game-fps', guest.id, fps); },
         fairyActivityEnabled: () => false,
         onlineGiftsEnabled: () => settings.get('autoOnlineGifts'),
         festivalGiftsEnabled: () => settings.get('autoFestivalGifts'),
@@ -318,6 +335,17 @@ function start({ app, paths, settings, resource, backups }) {
       if(replayController.resource)replayController.resource.foreground=()=>activeGuest()===guest.id;
       replayController.battleReplays=new (require('./battle-replay-capture').BattleReplayCapture)(replayController,replayStore,()=>settings.get('battleReplayCapture'),log);
       animations.attach(replayController);
+      const diagnosticId = guest.id;
+      desk.attach(win,guest,replayController);
+      guest.once('destroyed',()=>lag.forget(diagnosticId));
+      guest.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{
+        if(mainFrame && !inPlace && lag.tabs.has(diagnosticId)){
+          lag.forget(diagnosticId);
+          lag.watch(diagnosticId);
+        }
+      });
+      guest.on('unresponsive',()=>{if(lag.tabs.has(diagnosticId))lag.event('unresponsive',diagnosticId);});
+      guest.on('plugin-crashed',()=>{if(lag.tabs.has(diagnosticId))lag.event('plugin-crashed',diagnosticId);});
       guest.once('destroyed', () => qualityControllers.delete(guest));
       guest.once('destroyed', () => {
         rounds.cancel(guest);
@@ -328,6 +356,7 @@ function start({ app, paths, settings, resource, backups }) {
         confirmLogin: () => { const controller = visibilityControllers.get(guest); return !!controller && controller.hasAuthenticatedPlayer(); },
         onAuthenticated: (qq, zoneId) => {
           const card = accounts.findZone(qq, zoneId);
+          desk.identify(guest,card);
           const controller=visibilityControllers.get(guest);
           if(controller){
             rounds.cancel(guest);
@@ -445,23 +474,69 @@ function start({ app, paths, settings, resource, backups }) {
       if (result.error) pending.reject(new Error(result.error));
       else pending.resolve(result);
     });
-    handle('runtime-health',()=>health.snapshot());
-    handle('launcher-state', () => ({ version, settings: settings.all(), appearance: colors(), development, cacheTrial: /-CacheTest\.exe$/i.test(process.execPath), bossError, dataPath: paths.root, themes: Object.fromEntries(Object.entries(THEMES).map(([id, t]) => [id, t.name])), speedAvailable: speed.available(), startupTargets: accounts.startupTargets(), usageNoticeTitle, usageNotice }));
+    handle('role-dashboard',(event,action,value)=>{
+      if(BrowserWindow.fromWebContents(event.sender)!==launcher||quitting)throw Error('请在首页操作');
+      const result=desk.run(action,value,accounts,createGame,activities);
+      if(action==='list'&&value==='roles'){
+        try{result.workingMB=require('./role-dashboard').totals(app.getAppMetrics());}
+        catch(_){result.workingMB=null;}
+      }
+      return result;
+    });
+    handle('runtime-health',()=>({...health.snapshot(),diagnostics:lag.enabled}));
+    handle('stutter-log', async (event,action)=>{
+      if(BrowserWindow.fromWebContents(event.sender)!==launcher)throw Error('请在首页操作');
+      if(action==='open')return (await shell.openPath(paths.logs)) || '已打开日志目录';
+      if(action==='mark'){
+        if(!lag.enabled)return '请先恢复诊断';
+        return await lag.event('manual',undefined,undefined,true) ? '已记录当前时间和最近采样' : '写入失败，请检查日志目录';
+      }
+      if(action!=='toggle')throw Error('未知操作');
+      if(!settings.get('moduleDiagnostics'))return '请先在模块管理中心启用卡顿诊断';
+      lag.enabled=!lag.enabled;
+      if(!lag.enabled)lag.stop();
+      for(const win of games)syncFpsMonitor(win);
+      return lag.enabled?'已恢复诊断':'本次启动已暂停诊断';
+    });
+    handle('launcher-state', () => ({ version, defaults:{...require('./settings').defaults,animationMode:'off'}, settings: settings.all(), appearance: colors(), development, cacheTrial: /-CacheTest\.exe$/i.test(process.execPath), bossError, dataPath: paths.root, themes: Object.fromEntries(Object.entries(THEMES).map(([id, t]) => [id, t.name])), speedAvailable: speed.available(), startupTargets: accounts.startupTargets(), usageNoticeTitle, usageNotice }));
     handle('open-data', () => shell.openPath(paths.root));
     handle('open-project-home', () => shell.openExternal('https://github.com/Decarre/KeepTheFireLauncher'));
     handle('open-reference-project', () => shell.openExternal('https://github.com/kirito10010/naruto-launcher'));
     handle('open-releases', () => shell.openExternal('https://github.com/Decarre/KeepTheFireLauncher/releases/latest'));
     handle('open-udon-wiki', () => shell.openExternal('https://udonwiki.net/'));
+    let installing=false,installCancelled=false;
     handle('check-for-update', async event => {
-      if (BrowserWindow.fromWebContents(event.sender) !== launcher) return null;
-      const latest = await (updateCheck ||= checkForUpdate(version));
-      if (!latest || quitting || event.sender.isDestroyed()) return null;
-      const announce = !updateShown;
-      updateShown = true;
-      return { latest, announce };
+      if (BrowserWindow.fromWebContents(event.sender)!==launcher||!updates.enabled)return null;
+      const announce=!updates.checked;
+      const item=await updates.check();
+      return item&&!quitting&&!event.sender.isDestroyed()?{...item,announce}:null;
+    });
+    handle('module-center',async(event,action,value)=>{
+      if(BrowserWindow.fromWebContents(event.sender)!==launcher||quitting)throw Error('请从首页操作');
+      if(action==='list')return {stable,modules:modules.list(),paused:!lag.enabled,mode:settings.get('animationMode')};
+      if(action==='cancel'){installCancelled=true;updates.cancel();return '已请求取消';}
+      if(installing)throw Error('正在处理安装');
+      if(action==='check'){
+        if(!updates.enabled)throw Error('请先启用在线更新');
+        return updates.check(true);
+      }
+      if(action==='install'){
+        if(stable)throw Error('正式版请从发布页更新');
+        installing=true;installCancelled=false;
+        try{return await require('./install-trial').stage({app,games,updates,version:value,dialog,owner:launcher,
+          valid:()=>!installCancelled&&!quitting&&!event.sender.isDestroyed()&&BrowserWindow.fromWebContents(event.sender)===launcher});}
+        finally{installing=false;}
+      }
+      throw Error('未知模块操作');
     });
     handle('quit', () => app.quit());
     handle('set-setting', async (event, key, value) => {
+      if(typeof key==='string' && key.startsWith('module')){
+        if(BrowserWindow.fromWebContents(event.sender)!==launcher)throw Error('请在首页操作');
+        if(key==='moduleUpdates'&&!value)installCancelled=true;
+        modules.change(settings,key,value);
+        return settings.all();
+      }
       if (key === 'startupTarget') {
         if (BrowserWindow.fromWebContents(event.sender) !== launcher) throw new Error('请在启动器偏好设置中选择默认启动');
         const targets = accounts.startupTargets();
@@ -864,7 +939,7 @@ function start({ app, paths, settings, resource, backups }) {
         else if(selectedGuests.get(win)===guest.id)selectedGuests.delete(win);
         health.refresh();
         rounds.checkForeground();
-        if (fpsWindows.has(win)) syncFpsMonitor(win);
+        syncFpsMonitor(win);
         recorder?.foregroundChanged();
         if(scheduler)scheduler.schedule();
       }
@@ -920,7 +995,7 @@ function start({ app, paths, settings, resource, backups }) {
   app.on('activate', () => { if (app.isReady()) showLauncher(); });
   let quitting = false;
   app.on('before-quit', () => {
-    health.stop();taskClock.stop();
+    modules.close();taskClock.stop();
     quitting = true;
     animations.stop();
     audioVolume.stop();

@@ -1,9 +1,15 @@
 package {
     import flash.display.*;
     import flash.events.MouseEvent;
+    import flash.events.Event;
+    import flash.utils.getDefinitionByName;
+    import com.tencent.morefun.naruto.plugin.ui.layer.LayoutManager;
+    import def.PluginDef;
     import flash.external.ExternalInterface;
     import flash.text.TextField;
     import base.ApplicationData;
+    import worldBoss.model.WBModel;
+    import worldBoss.command.GoIntoWorldBossMapCommand;
     import com.tencent.morefun.naruto.plugin.battle.command.RequestAutoFightCommand;
     import com.tencent.morefun.naruto.plugin.battle.data.BattleTypeGroup;
     import world.SceneConfig;
@@ -15,10 +21,32 @@ package {
     import com.tencent.morefun.naruto.plugin.guildBest.view.RewardPanelUI;
 
     public class Buttons extends Sprite {
-        private var linked:Array=[SceneConfig,ModelDef,BattleData,BattleTypeGroup,RequestAutoFightCommand];
+        private var linked:Array=[PluginDef,SceneConfig,ModelDef,BattleData,BattleTypeGroup,RequestAutoFightCommand];
         private var clicks:Array=[];
         public function Buttons() {
             LayerManager.singleton.stage=stage;
+            LayoutManager.singleton.stage=stage;
+            ExternalInterface.addCallback("mockRate",function(op:String):int {
+                var rates:Class=getDefinitionByName("EasyFrameRate") as Class;
+                if (op=="init") {
+                    ApplicationData.ai=new MovieClip();
+                    ApplicationData.ai.isTrusteeshipping=false;
+                    rates["setRate"](stage,30);
+                }
+                if (op=="slow") rates["setRate"](stage,12);
+                if (op=="normal") rates["setRate"](stage,30);
+                if (op=="on" || op=="off") {
+                    ApplicationData.ai.isTrusteeshipping=op=="on";
+                    ApplicationData.ai.dispatchEvent(new Event("update"));
+                }
+                return int(stage.frameRate);
+            });
+            ExternalInterface.addCallback("mockFox",function(id:int,phase:int):int {
+                ApplicationData.singleton.globelInfo.sceneId=id;
+                ApplicationData.singleton.selfInfo.state={getFlagByName:function(key:String):Boolean{return true;}};
+                WBModel.getInstance().state=phase;
+                return GoIntoWorldBossMapCommand.calls;
+            });
             ExternalInterface.addCallback("mockControls",show);
             ExternalInterface.addCallback("mockClicks",function():String{return clicks.join(",");});
         }

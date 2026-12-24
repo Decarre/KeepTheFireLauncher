@@ -30,7 +30,40 @@ test('closed, busy, already inside or missing bridge never dispatch entry',async
  }
  const fox=simulate(['closed'],'fox');
  assert.match((await fox.run()).message,/尚未开放/);
- assert.deepEqual(fox.calls,['state','query','state']);
+ assert.deepEqual(fox.calls,['state']);
+});
+test('fox cold start waits for map confirmation and never resends',async t=>{
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-17T12:12:00Z'));
+ for(const end of ['inside:1602001','uninitialized']){
+  const s=simulate(['uninitialized','open','moving',end],'fox');
+  const result=await s.run();
+  assert.equal(s.calls.filter(x=>x==='enter').length,1);
+  if(end==='uninitialized')assert.match(result.message,/未确认/);
+  else assert.equal(result.scene,1602001);
+ }
+});
+test('native entry tolerates OS blur but stops on tab change or minimize',async()=>{
+ const {EventEmitter}=require('node:events');
+ let minimized=false,starts=0;
+ const win=Object.assign(new EventEmitter(),{isVisible:()=>true,isMinimized:()=>minimized,isDestroyed:()=>false,webContents:{send(){}}});
+ const guest={id:7,isDestroyed:()=>false,getURL:()=>'https://game.huoying.qq.com/'};
+ const controller={loginConfirmed:true,hasAuthenticatedPlayer:()=>true};
+ const binding={token:1,value:{},record(){},coordinator:{peerBusy:()=>false,dailyBusy:()=>false,request:()=>false}};
+ const visibleGuests=new Map([[win,7]]);
+ const run=require('../src/main/activity-runner')({
+  games:new Set([win]),guests:new Map([[win,[guest]]]),activeGuest:()=>null,visibleGuests,
+  visibilityControllers:new Map([[guest,controller]]),recording:()=>false,log(){},
+  activities:{bindings:new Map([[controller,binding]]),canFox:()=>true,busy:()=>false},
+  rounds:{jobs:new Map(),run:async({valid})=>{
+   starts++;assert.ok(valid());visibleGuests.set(win,8);assert.ok(!valid());
+   visibleGuests.set(win,7);minimized=true;assert.ok(!valid());minimized=false;return '停止';
+  }}
+ });
+ const opts={kind:'fox',action:'auto',token:1};
+ await run(win,7,opts,true);await run(win,7,opts);
+ await assert.rejects(run(win,7,{...opts,retreat:true}),/前台/);
+ visibleGuests.set(win,8);await assert.rejects(run(win,7,opts,true),/前台/);
+ assert.equal(starts,2);
 });
 test('Beijing Thursday: allow entry at 20:10 and wait until 20:20',()=>{
  const at=t=>foxDelay(Date.parse('2026-12-17T'+t+'Z'));

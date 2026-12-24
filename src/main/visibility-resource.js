@@ -94,7 +94,7 @@ class VisibilityResource {
     this.api.on('message', this.message);
     this.animations = animations;
     this.responsePatterns = patterns.map(urlPattern => ({ urlPattern, requestStage: 'Response' }));
-    this.setAnimationEnabled(!!animations?.enabled);
+    this.setAnimationEnabled(animations?.serving ?? !!animations?.enabled);
     contents.once('destroyed', () => this.stop());
   }
   setAnimationEnabled(enable) {
@@ -102,7 +102,7 @@ class VisibilityResource {
     this.animationEnabled = enable;
     const patterns = this.responsePatterns.slice();
     if (enable) for (const urlPattern of require('./animation-cache').patterns)
-      patterns.push({urlPattern, requestStage:'Request'});
+      if (enable !== 'effects' || urlPattern.includes('/effect/')) patterns.push({urlPattern, requestStage:'Request'});
     this.ready = this.api.sendCommand('Fetch.enable', {patterns})
       .catch(() => { if (!this.stopped) this.log('玩家显示：资源适配初始化失败，保留原游戏资源'); });
   }
@@ -150,7 +150,7 @@ class VisibilityResource {
         const r = request.request;
         if (r.method !== 'GET' || Object.keys(r.headers || {}).some(name => name.toLowerCase() === 'range')) return;
         const data = await this.animations.lookup(this.contents.id, r.url);
-        if (!data || this.stopped || !this.animations.enabled) return;
+        if (!data || this.stopped || !(this.animations.serving ?? this.animations.enabled)) return;
         await api.sendCommand('Fetch.fulfillRequest', {requestId:id, responseCode:200,
           responseHeaders:[{name:'Content-Type',value:'application/x-shockwave-flash'},
             {name:'Cache-Control',value:'no-store'}], body:data});

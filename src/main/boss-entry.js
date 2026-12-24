@@ -27,7 +27,7 @@ const {foxDelay}=require('../shared/core/calendar');
 // Reads may be retried while the game is loading. Never retry a dispatched entry.
 async function enterBoss({kind,call,now,sleep,notify,reserve}){
  const limit=now()+18000;
- let sent=false,queried=false;
+ let sent=false;
  while(now()<limit){
   const state=await call('state');
   if(/^inside:[1-9]\d*$/.test(state)){
@@ -37,12 +37,12 @@ async function enterBoss({kind,call,now,sleep,notify,reserve}){
   if(state==='busy'&&!sent)return {message:'当前角色忙，已跳过'};
   if(!sent && state==='closed'){
    if(kind==='beast')return {message:'组织未开启抓捕，已跳过'};
-   if(!queried){queried=true;await call('query');await sleep(1200);continue;}
    return {message:'九尾尚未开放，已跳过'};
   }
-  if(!sent && state==='open'){
+  if(!sent && (state==='open'||(kind==='fox'&&state==='uninitialized'))){
+   if(kind==='fox'&&foxDelay(Date.now())===null)return {message:'九尾不在活动时间，已停止'};
    const undo=reserve?.();
-   notify('活动已开放，正在进场');
+   notify(kind==='fox'?'正在通过游戏确认九尾进场':'活动已开放，正在进场');
    const result=await call('enter');
    // These replies precede the Flash command. An unknown reply must stay reserved.
    if(['busy','closed','moving','changed'].includes(result)&&typeof undo==='function'){

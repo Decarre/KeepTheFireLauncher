@@ -11,6 +11,7 @@ const temp = path.join(root, '.cache/native-temp'); fs.mkdirSync(temp, { recursi
 const common = ['-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-static-libgcc', '-s', '-DUNICODE', '-D_UNICODE'];
 const build = args => execFileSync(compiler, [...common, ...args], { cwd: root, stdio: 'inherit', windowsHide: true, env: { ...process.env, TEMP: temp, TMP: temp } });
 const framework = path.join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319');
+execFileSync(path.join(framework,'csc.exe'),['/nologo','/codepage:65001','/target:winexe','/out:'+path.join(output,'trial-updater.exe'),path.join(root,'native','TrialUpdater.cs')],{windowsHide:true,stdio:'inherit'});
 execFileSync(path.join(framework, 'csc.exe'), ['/nologo','/codepage:65001','/platform:x64',
   ...['UIAutomationClient','UIAutomationTypes','WindowsBase'].map(name => '/r:' + path.join(framework,'WPF',name+'.dll')),
   '/r:System.Web.Extensions.dll','/out:' + path.join(output,'hyol-addon.exe'),path.join(root,'native','hyol-addon.cs')

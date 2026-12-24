@@ -1,6 +1,6 @@
 {
   "name": "keepthefirelauncher",
-  "version": "1.7.0",
+  "version": "1.7.14",
   "description": "KeepTheFireLauncher desktop game launcher",
   "main": "main.js",
   "scripts": {

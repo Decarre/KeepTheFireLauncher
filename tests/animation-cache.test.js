@@ -268,3 +268,94 @@ test('failed persistence leaves pins, files and cache index unchanged', async (t
   assert.ok(fs.existsSync(cache.file(original)));
   assert.equal(await cache.lookup(1, url(role)), fixture.toString('base64'));
 });
+test('missing formation backs off, refresh reads self roster and reuses only current release', async (t) => {
+  const { cache, state, settings } = setup(t);
+  settings.set('animationMode', 'assist');
+  let now = 100000, scans = 0, ready = false;
+  t.mock.method(Date, 'now', () => now);
+  cache.assist.read = async () => {};
+  cache.assist.remember([1, 2].map(v => ({
+    url: url(fx + v + '.swf', v), key: fx + v + '.swf', owners: [{id:'11000001'}],
+    release: v === 1 ? 'release' : 'other'
+  })));
+  state.controller = {
+    loginConfirmed: true, readyContexts: new Set([1]), contents: {id:1, session:{}},
+    battleReplays: {call: async () => {
+      scans++;
+      return ready ? {...snap(row('11000001', [])), partial:true, source:'self', status:'ok'}
+        : {status:'waiting',stage:'formation'};
+    }}
+  };
+  for (let i=0; i<60; i++, now+=1000) await cache.tick();
+  assert.equal(scans,8);
+  assert.equal(cache.list().ready,false);
+  ready=true;
+  const info=await cache.manage('rescan');
+  assert.equal(scans,9);
+  assert.equal(info.assist.count,1);
+  assert.equal(info.assist.ready,1);
+  assert.match(info.status,/角色阵容/);
+  assert.equal(state.waitCount,0);
+  assert.equal(state.nextScan,now+settings.get('animationScanMS'));
+});
+test('reload ignores a stale roster, skips ambiguous pages and scans a replacement immediately', async (t) => {
+  const {cache, state, settings} = setup(t);
+  settings.set('animationMode', 'assist');
+  const readyContexts = new Set([11]);
+  let scans = 0;
+  state.controller = {
+    loginConfirmed:true, readyContexts, contents:{id:1, session:{}},
+    battleReplays:{call:async (_,key) => {
+      scans++;
+      assert.equal(key, '');
+      if (scans === 1) {
+        readyContexts.delete(11);
+        readyContexts.add(12);
+        return {...snap(row('11000001', [])), status:'ok'};
+      }
+      return {status:'waiting',stage:'formation'};
+    }}
+  };
+  await cache.tick();
+  assert.equal(state.roster.size, 0);
+  assert.equal(state.key, '');
+  readyContexts.add(13);
+  await cache.tick();
+  assert.equal(scans, 1);
+  readyContexts.delete(13);
+  await cache.tick();
+  assert.equal(scans, 2);
+  assert.ok(state.retryAt);
+  readyContexts.clear();
+  readyContexts.add(14);
+  await cache.tick();
+  assert.equal(scans, 3);
+});
+test('assist saves verified effect bytes from the existing request and can serve them offline after restart', async t=>{
+ const {cache,settings,state,root,calls}=setup(t);
+ settings.set('animationMode','assist');
+ const job={key:fx,url:url(fx),release:'one',owners:[{id:'11014501'}]};
+ state.wanted.set(fx,job);state.release='one';
+ cache.prime=async (_,u,request)=>{assert.equal(u,url(fx));request.chunks.push(fixture);return fixture.length};
+ await cache.prepareEffect({},job.url,{},1);
+ assert.equal(cache.saves,1);assert.equal(calls.length,0);
+ assert.deepEqual(fs.readFileSync(cache.file(cache.records.get(fx))),fixture);
+ const next=new AnimationCache(root,settings,()=>{});next.load();next.clients.set(1,state);
+ next.prime=async()=>assert.fail('unexpected download');
+ await next.prepareEffect({},job.url,{},1);
+ assert.equal(await next.lookup(1,job.url),fixture.toString('base64'));
+ state.release='other';assert.equal(await next.lookup(1,job.url),null);
+ state.release='one';state.uncertain=true;assert.equal(await next.lookup(1,job.url),null);
+ state.uncertain=false;settings.set('animationMode','off');assert.equal(await next.lookup(1,job.url),null);
+ next.stop();
+});
+test('assist ignores stale downloads and rejects corrupt content',async t=>{
+ const {cache,settings,state}=setup(t);settings.set('animationMode','assist');
+ const job={key:fx,url:url(fx),release:'one',owners:[{id:'11014501'}]};
+ state.wanted.set(fx,job);state.release='one';
+ cache.prime=async(_,u,r)=>{r.chunks.push(Buffer.alloc(fixture.length));return fixture.length};
+ await cache.prepareEffect({},job.url,{},1);
+ assert.equal(cache.records.size,0);assert.equal(cache.errors,1);
+ cache.prime=async(_,u,r)=>{r.chunks.push(fixture);cache.reset();return fixture.length};
+ await cache.prepareEffect({},job.url,{},1);assert.equal(cache.records.size,0);
+});
