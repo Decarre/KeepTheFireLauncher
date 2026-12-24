@@ -23,13 +23,19 @@ app.whenReady().then(async()=>{
  await win.loadURL('data:text/html,'+encodeURIComponent('<webview plugins style="width:960px;height:540px" src="http://127.0.0.1:'+server.address().port+'/?mode=window"></webview>'));
  await until(()=>guest);
  report.features=app.getGPUFeatureStatus();const gpu=await app.getGPUInfo('complete');report.gpu={devices:gpu.gpuDevice,aux:gpu.auxAttributes};
- for(const mode of ['window','opaque','direct']){
-  await guest.loadURL('http://127.0.0.1:'+server.address().port+'/?mode='+mode);
+ const densityTest=process.argv.includes('--density');
+ if(densityTest)guest.debugger.attach('1.3');
+ for(const mode of densityTest?['auto',1,0.75]:['window','opaque','direct']){
+  await guest.loadURL('http://127.0.0.1:'+server.address().port+'/?mode='+(densityTest?'window':mode));
+  if(densityTest){
+   const scale=new (require('../src/main/game-render-scale').GameRenderScale)(guest,console.error,true,mode);
+   await scale.pending;
+  }
   const stats=()=>evaluate('JSON.parse(document.getElementById("movie").renderStats())');await until(stats);await pause(500);
   const a=await stats(),start=process.hrtime(),cpu=[];app.getAppMetrics();
   for(let i=0;i<12;i++){await pause(250);cpu.push(app.getAppMetrics().filter(m=>/pepper|ppapi/i.test(m.type)).reduce((n,m)=>n+m.cpu.percentCPUUsage,0));}
   const b=await stats(),elapsed=process.hrtime(start),seconds=elapsed[0]+elapsed[1]/1e9;
-  const entry={mode,fps:(b.frames-a.frames)/seconds,cpuMean:cpu.reduce((a,b)=>a+b,0)/cpu.length,flashRatio:(b.clock-a.clock)/seconds/1000};
+  const entry={mode,ratio:await evaluate('devicePixelRatio'),fps:(b.frames-a.frames)/seconds,cpuMean:cpu.reduce((a,b)=>a+b,0)/cpu.length,flashRatio:(b.clock-a.clock)/seconds/1000};
   assert(entry.fps>5);assert(Math.abs(entry.flashRatio-1)<0.15);report.modes.push(entry);
   fs.writeFileSync(path.join(root,'.cache/verification/render-'+choice+'-'+mode+'.png'),(await guest.capturePage()).toPNG());
  }

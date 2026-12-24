@@ -28,6 +28,8 @@ class AnimationCache {
     this.assist.read = this.prepareEffect.bind(this);
     this.prime = require('./effect-assist').prime;
     this.pendingEffects = new Map();
+    this.reads = new Map();
+    this.earlyHits = this.notReady = 0;
     this.misses = this.deferred = this.hotReads = this.diskReads = 0;
     this.records = new Map();
     this.pins = new Set();
@@ -53,7 +55,7 @@ class AnimationCache {
     const state = this.clients.get(id);
     const target = state?.wanted.get(key);
     if (!this.focus || !key?.startsWith('assets/battle/effect/') || target?.url !== url) throw Error('stale');
-    const job = { ...target, generation: this.generation };
+    const job = { ...target, generation: this.generation, client:id, epoch:state.epoch };
     const old = this.records.get(key);
     if (old && !old.invalid && old.url === url && old.release === target.release &&
         (!target.expected || target.expected === old.size) && old.size <= 8 * MB) {
@@ -62,7 +64,7 @@ class AnimationCache {
           // Cold reads are verified on demand when the working set is full.
           if (!this.settings.get('animationPreload') || this.memory + 4 * Math.ceil(old.size / 3) >
               (this.runtimeCap ?? this.settings.get('animationMemoryMB') * MB)) return;
-          const body = await this.read(old);
+          const body = await this.readOnce(old);
           if (!this.active(job) || job.generation !== this.generation) return;
           this.keepHot(old, body);
         }
@@ -73,7 +75,14 @@ class AnimationCache {
     }
     // Share one in-flight response per exact URL, never wait in the game request path.
     const pending = this.pendingEffects.get(url);
-    if (pending) return pending;
+    if (pending) {
+      try { await pending; } catch (_) { /* The original owner may have closed. */ }
+      if (!this.active(job) || job.generation !== this.generation) return;
+      const item=this.records.get(key);
+      if(item && !item.invalid && item.url===url && item.release===job.release)return;
+      if(this.pendingEffects.get(url)!==pending) return this.prepareEffect(session,url,request,id);
+      return;
+    }
     const work = this.captureEffect(session, job, request);
     this.pendingEffects.set(url, work);
     try { await work; }
@@ -82,7 +91,7 @@ class AnimationCache {
   async captureEffect(session, job, request) {
     const free = require('os').freemem();
     request.limit = Math.min(free < 1024 * MB ? MB : 8 * MB, this.cap - this.used);
-    if (request.limit > 0 && this.pendingEffects.size < 2) request.chunks = [];
+    if (!this.critical && request.limit > 0 && this.pendingEffects.size < 2) request.chunks = [];
     const size = await this.prime(session, job.url, request);
     if (!this.active(job) || job.generation !== this.generation) return;
     if (!request.chunks) { this.deferred++; return; }
@@ -158,16 +167,26 @@ class AnimationCache {
     fs.renameSync(tmp, this.index);
     this.recount();
   }
-  attach(controller) {
+  attach(controller, scope) {
     const state = { controller, roster: new Map(), wanted: new Map(), seen: new Map(), key: '' };
     const id = controller.contents.id;
     this.clients.set(id, state);
-    controller.contents.once('destroyed', () => {
+    const release = reason => {
+      if (this.clients.get(id)!==state) return;
+      state.epoch=(state.epoch||0)+1;
       this.assist.remove(id);
-      this.clients.delete(id);
+      state.seen.clear(); state.roster.clear(); state.wanted.clear();
+      state.early=false;
+      state.context=undefined;
+      state.uncertain=true;
+      state.key=state.status=state.rosterStatus=state.release='';
+      state.nextScan=state.retryAt=state.waitCount=0;
+      if(reason==='close') this.clients.delete(id);
       this.prune();
-      if (!this.clients.size) this.reset();
-    });
+      if(!this.clients.size) this.reset();
+    };
+    if(scope) scope.onReset(release);
+    else controller.contents.once('destroyed',()=>release('close'));
     this.start();
     return state;
   }
@@ -192,6 +211,7 @@ class AnimationCache {
     for (const state of this.clients.values()) {
       state.nextScan = state.retryAt = state.waitCount = 0;
       state.key = '';
+      state.early=false;
       state.wanted.clear();
       state.roster.clear();
       state.seen.clear();
@@ -223,6 +243,8 @@ class AnimationCache {
         // A tab can finish reloading between ticks. Never reuse the former page's roster.
         const context = c.readyContexts.size === 1 ? c.readyContexts.values().next().value : undefined;
         if (!c.loginConfirmed || c.stopped || context === undefined || state.context !== context) {
+          state.epoch=(state.epoch||0)+1;
+          state.early=false;
           state.context = context;
           state.rosterStatus = '';
           this.assist.remove(id);
@@ -237,10 +259,12 @@ class AnimationCache {
             continue;
           }
         }
+        const epoch=state.epoch;
         if (state.retryAt && Date.now() < state.retryAt) continue;
         if (this.focus && state.key && !state.uncertain && Date.now() < state.nextScan) {
           const check = await c.battleReplays.call('effectHealth', state.key).catch(() => null);
           if (generation !== this.generation) return;
+          if (epoch!==state.epoch) continue;
           if (this.clients.get(id) !== state || c.stopped || !c.loginConfirmed ||
               c.readyContexts.size !== 1 || !c.readyContexts.has(context)) continue;
           if (check?.status === 'same') {
@@ -257,14 +281,19 @@ class AnimationCache {
           .call(this.focus ? 'effectAssist' : 'animationRoster', state.key)
           .catch(() => null);
         if (generation !== this.generation) return;
+        if (epoch!==state.epoch) continue;
         if (c.stopped || !c.loginConfirmed || this.clients.get(id) !== state ||
               c.readyContexts.size !== 1 || !c.readyContexts.has(context)) continue;
         if (!result || !['same', 'ok'].includes(result.status)) {
           state.waitCount = Math.min(4, (state.waitCount || 0) + 1);
-          state.retryAt = Date.now() + Math.min(10000, 1000 * 2 ** state.waitCount);
+          state.retryAt = Date.now() + (result?.status==='waiting' && state.early ? 2000 :
+            Math.min(10000, 1000 * 2 ** state.waitCount));
           state.nextScan = 0;
         } else {
           state.retryAt = state.waitCount = 0;
+        }
+        if(state.early && (!result || !['same','ok','waiting'].includes(result.status))){
+          state.early=false;state.wanted.clear();state.release='';
         }
         if (!result) {
           this.report(state, '暂时无法读取阵容，将自动重试');
@@ -286,7 +315,7 @@ class AnimationCache {
             result.stage === 'members' ? '已读取阵位，等待忍者资料' : '等待己方阵容，自动重查中');
           state.key = '';
           state.roster.clear();
-          state.wanted.clear();
+          this.prepareKnown(id,state,result.version);
         } else
           this.report(
             state,
@@ -300,7 +329,48 @@ class AnimationCache {
       this.polling = false;
     }
   }
+  // Only local, verified assets for the release reported by the current Flash context.
+  // Never guess the roster, substitute another build or fetch files during this phase.
+  prepareKnown(id,state,version) {
+    if (!this.focus || !/^NarutoBeta[\w.]{1,48}$/.test(version || '')) {
+      state.early=false;
+      state.wanted.clear();
+      return;
+    }
+    if(state.early && state.release===version){ state.uncertain=false; return; }
+    const known=new Map();
+    for(const item of this.records.values()){
+      if(item.release!==version || item.invalid || !item.key.startsWith('assets/battle/effect/') ||
+         item.size>8*MB || item.size<8 || parseAsset(item.url)?.key!==item.key)continue;
+      known.set(item.key,{key:item.key,url:item.url,release:version,expected:item.size,owners:item.owners});
+    }
+    state.release=version;
+    state.early=true;
+    state.uncertain=false;
+    state.wanted=known;
+    if(!known.size || !this.settings.get('animationPreload') || this.critical)return;
+    const generation=this.generation,epoch=state.epoch;
+    const current=()=>this.clients.get(id)===state && state.epoch===epoch && state.wanted===known &&
+      generation===this.generation && this.focus && !this.critical;
+    const jobs=[...known.values()].sort((a,b)=>a.expected-b.expected).slice(0,64);
+    const run=async()=>{
+      for(const job of jobs){
+        if(!current())return;
+        const item=this.records.get(job.key);
+        if(!item || item.invalid || item.url!==job.url || this.hot.has(item.url))continue;
+        if(this.memory+4*Math.ceil(item.size/3)>(this.runtimeCap??this.settings.get('animationMemoryMB')*MB))break;
+        try {
+          const body=await this.readOnce(item);
+          if(!current() || this.records.get(job.key)!==item || item.invalid)return;
+          this.keepHot(item,body);
+        } catch(_){ if(this.records.get(job.key)===item)item.invalid=true; }
+        await new Promise(resolve=>setImmediate(resolve));
+      }
+    };
+    state.warming=run().catch(()=>{this.errors++;});
+  }
   update(state, result) {
+    state.early=false;
     const roster = new Map(),
       wanted = new Map();
     for (const row of result.rows.slice(0, 12)) {
@@ -446,6 +516,9 @@ class AnimationCache {
     return (
       (this.enabled || (this.focus && job.key.startsWith('assets/battle/effect/'))) &&
       !job.cancelled &&
+      (job.client===undefined || (this.clients.has(job.client) &&
+        this.clients.get(job.client).epoch===job.epoch &&
+        this.clients.get(job.client).wanted.get(job.key)?.url===job.url)) &&
       [...this.clients.values()].some((s) => s.wanted.get(job.key)?.url === job.url)
     );
   }
@@ -453,6 +526,7 @@ class AnimationCache {
     for (const [url, job] of this.queue) if (!this.active(job)) this.queue.delete(url);
     for (const [url, value] of this.hot) if (!this.active(value)) this.evict(url);
     if (this.running && !this.active(this.running)) this.running.cancel?.();
+    if(!this.queue.size)this.wake?.();
   }
   enqueue(job) {
     if (
@@ -500,6 +574,16 @@ class AnimationCache {
       this.hot.delete(url);
     }
   }
+  readOnce(item) {
+    // One immutable disk read per indexed file. Each consumer still verifies its own epoch.
+    const active=this.reads.get(item);
+    if(active)return active;
+    const task=this.read(item).finally(()=>{
+      if(this.reads.get(item)===task)this.reads.delete(item);
+    });
+    this.reads.set(item,task);
+    return task;
+  }
   async read(item) {
     const file = this.file(item);
     const stat = await fs.promises.lstat(file);
@@ -516,7 +600,7 @@ class AnimationCache {
       this.memory + Math.ceil(item.size / 3) * 4 > (this.runtimeCap??this.settings.get('animationMemoryMB') * MB)
     )
       return;
-    const body = await this.read(item);
+    const body = await this.readOnce(item);
     if (this.active(job) && job.generation === this.generation) this.keepHot(item, body);
   }
   async prepare(job, captured) {
@@ -621,9 +705,11 @@ class AnimationCache {
   }
   async lookup(id, url) {
     const asset = parseAsset(url);
-    const client = this.clients.get(id);
-    if (!this.serving || !asset || client?.wanted.get(asset.key)?.url !== url || client.uncertain ||
-        (this.focus && !asset.key.startsWith('assets/battle/effect/'))) return null;
+    const client = this.clients.get(id), epoch=client?.epoch;
+    if (!this.serving || !asset || (this.focus && !asset.key.startsWith('assets/battle/effect/'))) return null;
+    if(!client || client.wanted.get(asset.key)?.url!==url || (client.uncertain && !client.early)){
+      this.notReady++;return null;
+    }
     const item = this.records.get(asset.key);
     if (!item || item.invalid || item.url !== url || (this.focus && item.release !== client.release)) {
       this.misses++;
@@ -632,24 +718,32 @@ class AnimationCache {
     const expected = this.clients.get(id).wanted.get(asset.key).expected;
     if (expected && item.size !== expected) return null;
     const warm = this.hot.get(url);
-    if (warm) { this.hotReads++; return warm.body; }
-    // No waiting for a download or prefetch. A cold disk read has a short deadline.
-    if (this.cold || item.size > 8 * MB || this.running?.url === url) { this.deferred++; return null; }
-    this.cold = true;
-    const generation = this.generation;
-    const read = this.read(item)
-      .catch(() => {
-        if (this.records.get(item.key) === item) item.invalid = true;
-        return null;
-      })
-      .finally(() => {
-        this.cold = false;
-      });
-    const body = await Promise.race([read, new Promise((resolve) => setTimeout(() => resolve(null), 35))]);
+    if (warm) {
+      this.hotReads++;
+      if(client.early)this.earlyHits++;
+      this.hot.delete(url); this.hot.set(url,warm);
+      return warm.body;
+    }
+    // Share disk I/O only. Never wait for network traffic or hold a Flash request past the deadline.
+    if ((!this.reads.has(item)&&this.reads.size>=(this.critical?1:2)) || (this.critical && item.size>MB) ||
+        item.size>8*MB || this.running?.url===url) {this.deferred++;return null;}
+    const generation=this.generation;
+    let timer,body;
+    try {
+      body=await Promise.race([this.readOnce(item),new Promise(resolve=>{
+        timer=setTimeout(()=>resolve(null),35);
+      })]);
+    } catch (_) {
+      if(this.records.get(item.key)===item)item.invalid=true;
+    } finally { clearTimeout(timer); }
     if (!body) { this.deferred++; return null; }
+    if(generation !== this.generation || epoch!==client.epoch || !this.active(item) || this.clients.get(id)!==client ||
+       (client.uncertain&&!client.early) || client.wanted.get(asset.key)?.url!==url || this.records.get(asset.key)!==item ||
+       (this.focus && client.release!==item.release))return null;
     this.diskReads++;
-    return generation === this.generation && this.active(item) && this.clients.get(id) === client &&
-      !client.uncertain && client.wanted.get(asset.key)?.url === url && this.records.get(asset.key) === item ? body : null;
+    if(client.early)this.earlyHits++;
+    this.keepHot(item,body);
+    return body;
   }
   list() {
     this.load();

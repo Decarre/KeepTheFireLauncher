@@ -102,7 +102,7 @@ package {
    }
    var members:Array=[];
    var slots:Object=formation && formation.arranges ? formation.arranges : [];
-   if (slots.length>9) return json({status:"waiting",stage:"formation"});
+   if (slots.length>9) return json({status:"waiting",version:String(app.globelInfo.version),stage:"formation"});
    var local:Object=null;
    var partial:Boolean=false;
    for each (var slot:Object in slots) {
@@ -126,7 +126,7 @@ package {
      partial=true;
     }
     if (n && n.id) members.push(n);
-    else return json({status:"waiting",stage:"members"});
+    else return json({status:"waiting",version:String(app.globelInfo.version),stage:"members"});
    }
    if (!members.length && player && "ninjaInfoList" in player && player.ninjaInfoList) {
     for each (var active:Object in player.ninjaInfoList) {
@@ -141,7 +141,7 @@ package {
      }
     } catch (noMembers:Error) {}
    }
-   if (!members.length || members.length>9) return json({status:"waiting",stage:model ? "formation" : "model"});
+   if (!members.length || members.length>9) return json({status:"waiting",version:String(app.globelInfo.version),stage:model ? "formation" : "model"});
    var files:Class = cls("com.tencent.morefun.framework.loader.FileManager");
    var roles:Class; var skills:Class; var effects:Class;
    var prefix:String = "com.tencent.morefun.naruto.plugin.motion.manager.";

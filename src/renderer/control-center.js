@@ -79,7 +79,10 @@
    el('lagToggle').textContent=h.diagnostics?'暂停诊断':'恢复诊断';
    el('lagMark').disabled=!h.diagnostics;
    const rows=['待调度 '+h.jobs+' 项 · 战斗资源内存缓存 '+h.memory+' MB · 资源排队 '+h.pending+' 项'];
-   rows.push('磁盘战斗资源 '+h.diskFiles+' 项 · 本次写入 '+h.cacheSaves+' 项 · 本地命中 '+h.localHits+' 次');
+   rows.push('独立会话 '+h.sessions+' 个 · 已释放 '+h.closed+' 个 · 已重置 '+h.resets+' 次');
+   rows.push('内存压力 '+({normal:'正常',low:'偏高',critical:'很高'}[h.pressure])+' · 预读上限 '+h.capMB+' MB · 已回收 '+h.evictions+' 项');
+   rows.push('磁盘战斗资源 '+h.diskFiles+' 项 · 本次写入 '+h.cacheSaves+' 项 · 本地命中 '+h.localHits+' 次 · 阵容就绪前命中 '+h.earlyHits+' 次');
+   for(const t of h.frameTiming||[])rows.push('标签 '+t.id+' · 最近 '+t.frames+' 帧 · P95 '+t.p95+' ms · 最长 '+t.max+' ms · 超过 100 ms 共 '+t.over100+' 帧');
    for(const m of h.flash||[])rows.push('Flash 进程 '+m.pid+' · 工作集 '+m.memory+' MB');
    if(!h.tabs.length)rows.push('打开游戏后可查看各标签的资源适配情况。');
    if(h.core)rows.push('共享核心 '+h.core.version+' · 配置 v'+h.core.profileVersion+' · 已登记 '+h.core.count+' 项功能');

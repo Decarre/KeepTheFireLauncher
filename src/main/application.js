@@ -59,7 +59,7 @@ function start({ app, paths, settings, resource, backups }) {
   const taskClock=new (require('./task-clock').TaskClock)(undefined,()=>log('任务调度异常，请检查当前任务'));
   const activities = new (require('./timed-activities').Activities)(path.join(paths.root,'timed-activities.json'),()=>settings.get('autoFairyActivity'),taskClock);
   let recorder;
-  const stable=app.isPackaged && !/-Test\.exe$/i.test(process.execPath);
+  const stable=app.isPackaged; // Isolated session comparison builds never install channel updates.
   const updates=new Updates(version,undefined,stable);
   const activeGuest = () => {
     for(const win of games)if(!win.isDestroyed() && win.isFocused() && win.isVisible() && !win.isMinimized())return selectedGuests.get(win);
@@ -260,6 +260,12 @@ function start({ app, paths, settings, resource, backups }) {
     });
     win.webContents.on('did-attach-webview', (_event, guest) => {
       const set = guests.get(win); set.add(guest);
+      const scope = new (require('./game-session').GameSession)(guest,(reason,id)=>{
+        if (reason==='cleanup-error') log('会话清理异常 · 标签 '+id);
+        else if (reason==='close') health.closedSessions++;
+        else health.sessionResets++;
+      });
+      const diagnosticId=scope.id;
       guest.setAudioMuted(true);
       const pageHost = url => {
         try { return new URL(url).hostname || '无主机名'; } catch (_) { return '无主机名'; }
@@ -276,14 +282,15 @@ function start({ app, paths, settings, resource, backups }) {
       });
       requestRouter.attach(guest.session);
       const guestSession = guest.session;
-      guest.once('destroyed', () => {
+      scope.onClose(() => {
         set.delete(guest);
         if (temporaryGameSessions.has(guestSession)) {
           Promise.all([guestSession.clearStorageData(), guestSession.clearCache()])
             .catch(error => log('清理临时游戏会话失败：' + error.message));
         }
-        if (selectedGuests.get(win) === guest.id) selectedGuests.delete(win);
-        if (fpsGuests.get(win) === guest) syncFpsMonitor(win);
+        if (selectedGuests.get(win) === diagnosticId) selectedGuests.delete(win);
+        if (visibleGuests.get(win) === diagnosticId) visibleGuests.delete(win);
+        if (fpsGuests.get(win) === guest) { fpsGuests.delete(win); syncFpsMonitor(win); }
         scheduler?.schedule();
       });
       guest.on('will-navigate', (event, next) => { if (!/^https?:\/\//i.test(next)) event.preventDefault(); });
@@ -296,7 +303,7 @@ function start({ app, paths, settings, resource, backups }) {
       guest.on('plugin-crashed', scheduleActiveFlash);
       qualityControllers.set(guest, new FlashQuality(guest, settings.get('flashQuality'), log, settings.get('flashRenderMode')));
       renderScales.set(guest,new GameRenderScale(guest,log,settings.get('easyPlusPlusMode')||settings.get('renderWidth')==='auto',settings.get('gameRenderDensity')));
-      guest.once('destroyed',()=>renderScales.delete(guest));
+      scope.onClose(()=>renderScales.delete(guest));
       visibilityControllers.set(guest, new PlayerVisibility(guest, log, {
         taskClock,waitForLogin: true,
         onPotionGain: payload => { if (settings.get('recordPotionGains')) onPotionGain(payload); },
@@ -309,8 +316,8 @@ function start({ app, paths, settings, resource, backups }) {
         skillTooltipScrollEnabled: () => settings.get('skillTooltipScroll'),
         combatChangeDetailsEnabled: () => settings.get('combatChangeDetails'),
         gameFrameRate: () => health.rate(guest),
-        onFps: fps => {
-          if (!guest.isDestroyed()) lag.frame(guest.id, fps);
+        onFps: (fps,timing,count) => {
+          if (!guest.isDestroyed()) lag.frame(guest.id, fps,timing,count);
           if (!win.isDestroyed() && fpsWindows.has(win) && fpsGuests.get(win) === guest) win.webContents.send('game-fps', guest.id, fps); },
         fairyActivityEnabled: () => false,
         onlineGiftsEnabled: () => settings.get('autoOnlineGifts'),
@@ -334,10 +341,21 @@ function start({ app, paths, settings, resource, backups }) {
       replayController.visible=()=>!win.isDestroyed()&&win.isVisible()&&!win.isMinimized()&&visibleGuests.get(win)===guest.id;
       if(replayController.resource)replayController.resource.foreground=()=>activeGuest()===guest.id;
       replayController.battleReplays=new (require('./battle-replay-capture').BattleReplayCapture)(replayController,replayStore,()=>settings.get('battleReplayCapture'),log);
-      animations.attach(replayController);
-      const diagnosticId = guest.id;
+      replayController.scope=scope;
+      animations.attach(replayController,scope);
+      scope.onReset(reason=>{
+        if(reason!=='close') replayController.resource?.invalidate();
+        if(reason==='crash'||reason==='role'){
+          desk.identify(guest,null);
+          replayController.dailyQueue.stop('游戏会话已切换');
+          replayController.ninjaPins.reset();
+          if(reason==='crash') replayController.loginConfirmed=false;
+        }
+      });
+      scope.onReset(()=>rounds.cancel(guest));
+      scope.onReset(()=>{if(activities.bindings.has(replayController)) activities.release(replayController);});
       desk.attach(win,guest,replayController);
-      guest.once('destroyed',()=>lag.forget(diagnosticId));
+      scope.onClose(()=>lag.forget(diagnosticId));
       guest.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{
         if(mainFrame && !inPlace && lag.tabs.has(diagnosticId)){
           lag.forget(diagnosticId);
@@ -346,15 +364,13 @@ function start({ app, paths, settings, resource, backups }) {
       });
       guest.on('unresponsive',()=>{if(lag.tabs.has(diagnosticId))lag.event('unresponsive',diagnosticId);});
       guest.on('plugin-crashed',()=>{if(lag.tabs.has(diagnosticId))lag.event('plugin-crashed',diagnosticId);});
-      guest.once('destroyed', () => qualityControllers.delete(guest));
-      guest.once('destroyed', () => {
-        rounds.cancel(guest);
-        activities.release(replayController);
-        visibilityControllers.delete(guest);
-      });
+      scope.onClose(() => qualityControllers.delete(guest));
+      scope.onClose(() => visibilityControllers.delete(guest));
       attachLoginMemory(guest, accounts, changed, log, () => sessionIdentities.get(guest.session), {
         confirmLogin: () => { const controller = visibilityControllers.get(guest); return !!controller && controller.hasAuthenticatedPlayer(); },
         onAuthenticated: (qq, zoneId) => {
+          if(!scope.identify(qq+':'+zoneId))return;
+          const generation=scope.generation;
           const card = accounts.findZone(qq, zoneId);
           desk.identify(guest,card);
           const controller=visibilityControllers.get(guest);
@@ -392,6 +408,7 @@ function start({ app, paths, settings, resource, backups }) {
               catch (_) { log('商人体力药水：读取角色勾选状态失败'); }
             }
             controller.dailyProfileReady=Promise.resolve().then(()=>{
+              if(!scope.valid(generation))return;
               plans();
               ledger=ledger||new (require('./task-ledger').TaskLedger)(path.join(paths.root,'task-ledger.json'));
               controller.dailyQueue.ledger=ledger;
@@ -483,7 +500,7 @@ function start({ app, paths, settings, resource, backups }) {
       }
       return result;
     });
-    handle('runtime-health',()=>({...health.snapshot(),diagnostics:lag.enabled}));
+    handle('runtime-health',()=>({...health.snapshot(),diagnostics:lag.enabled,frameTiming:lag.timing()}));
     handle('stutter-log', async (event,action)=>{
       if(BrowserWindow.fromWebContents(event.sender)!==launcher)throw Error('请在首页操作');
       if(action==='open')return (await shell.openPath(paths.logs)) || '已打开日志目录';
@@ -611,7 +628,7 @@ function start({ app, paths, settings, resource, backups }) {
       if (key === 'shopAutoPurchase' || key === 'battleReplayCapture') {
         for (const controller of visibilityControllers.values()) controller.updateFeatureWatches();
       }
-      if (key.startsWith('animation')) animations.configure();
+      if (key.startsWith('animation')) { animations.configure(); health.rebalance(); }
       if (key === 'videoLimitMB' && learned) learned.limit = value * 1024 ** 2;
       if (key === 'autoVideoCache' && learned) await learned.toggle(value);
       if (key === 'h264Cache' && videoCache) {
@@ -995,6 +1012,7 @@ function start({ app, paths, settings, resource, backups }) {
   app.on('activate', () => { if (app.isReady()) showLauncher(); });
   let quitting = false;
   app.on('before-quit', () => {
+    for(const controller of visibilityControllers.values())controller.scope?.close();
     modules.close();taskClock.stop();
     quitting = true;
     animations.stop();

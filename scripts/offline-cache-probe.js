@@ -17,13 +17,25 @@ app.whenReady().then(async()=>{
  const res=new VisibilityResource(wc,console.log,{animations:cache});await res.ready;
  const state={wanted:new Map(cache.records),roster:new Map(),seen:new Map()};
  cache.clients.set(wc.id,state);
- let ok=0;
+ const early=process.argv.includes('--early');
+ if(early){
+   assert(cache.focus);
+   const versions=new Set([...cache.records.values()].filter(i=>i.key.startsWith('assets/battle/effect/')).map(i=>i.release));
+   assert.equal(versions.size,1);
+   state.wanted.clear();
+   cache.prepareKnown(wc.id,state,[...versions][0]);
+   await state.warming;
+ }
+ let ok=0,expected=0;
  for(const item of cache.records.values()){
-   state.release=item.release;
+   if(!early)state.release=item.release;
    const pass=await wc.executeJavaScript('fetch('+JSON.stringify(item.url)+',{mode:"no-cors",credentials:"omit"}).then(()=>true,()=>false)');
+   const eligible=cache.enabled || (cache.focus && item.key.startsWith('assets/battle/effect/'));
+   assert.equal(pass,eligible);
+   if(eligible)expected++;
    if(pass)ok++;
  }
- console.log({requests:cache.records.size,ok,hits:cache.hits});
- assert(cache.hits>0);assert.equal(cache.hits,cache.records.size);assert.equal(ok,cache.hits);
+ console.log({early:cache.earlyHits,hot:cache.hotReads,disk:cache.diskReads,mode:cache.serving,requests:cache.records.size,expected,ok,hits:cache.hits});
+ assert(cache.hits>0);assert.equal(cache.hits,expected);assert.equal(ok,cache.hits);
  win.destroy();app.exit(0);
 }).catch(e=>{console.error(e.message);app.exit(1)});

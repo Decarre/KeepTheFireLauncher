@@ -240,7 +240,7 @@ class EffectAssist {
       state.ready.add(details.url);
     }
     if (details.fromCache && details.statusCode === 200) state.hits++;
-    if (details.statusCode !== 200)
+    if (details.statusCode !== 200 && details.error !== 'net::OK')
       this.log(
         '技能特效：游戏读取异常 ' + path.basename(details.url) + ' ' + (details.error || details.statusCode)
       );

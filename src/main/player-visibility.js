@@ -19,7 +19,7 @@ function isGamePage(value, hosts) {
 }
 
 function watchGameFeatures(shop, replay, fps) {
-  window.easyReportGameFeature = (kind, value) => window.easyLauncherGameFeature(JSON.stringify([kind, value]));
+  window.easyReportGameFeature = (kind, value, timing) => window.easyLauncherGameFeature(JSON.stringify([kind, value, timing]));
   const ready = {};
   for (const movie of document.querySelectorAll('object,embed')) {
     if (typeof movie.easyVisibilityReady !== 'function') continue;
@@ -204,7 +204,7 @@ class PlayerVisibility {
           installed.fpsSample = { time, frames: value };
           if (previous && value >= previous.frames) {
             const seconds = Number(time - previous.time) / 1e9;
-            if (seconds >= 0.25) options.onFps?.(Math.round((value - previous.frames) / seconds));
+            if (seconds >= 0.25) options.onFps?.(Math.round((value - previous.frames) / seconds), signal[2], value - previous.frames);
           }
         }
         if (kind === 'replay' && Number.isInteger(value) && value > 0)

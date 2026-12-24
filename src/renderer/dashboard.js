@@ -7,7 +7,7 @@ const el=id=>document.getElementById(id),ipc=window.easyIPC,main=el('deskMain');
 const nav=window.SettingsLayout.groups;
 const aside=document.createElement('aside');
 aside.id='rail';
-aside.innerHTML='<div class="railBrand"><img src="app-icon.svg" alt="">续火</div><div id="deskSearch">'+I('find')+'<input id="searchAll" type="search" placeholder="搜索设置" aria-label="搜索设置"></div><nav></nav>';
+aside.innerHTML='<div class="railBrand"><img src="app-icon.svg" alt="">续火 · 二阶段</div><div id="deskSearch">'+I('find')+'<input id="searchAll" type="search" placeholder="搜索设置" aria-label="搜索设置"></div><nav></nav>';
 document.body.insertBefore(aside,document.querySelector('header'));
 for(const [id,title,icon,groupName] of nav){
  if(groupName){

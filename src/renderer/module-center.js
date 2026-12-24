@@ -28,7 +28,7 @@ window.moduleCenter=(()=>{
     try{
       const data=await call('list');
       stable=!!data.stable;
-      el('releaseChannel').textContent=stable?'正式渠道，仅提示正式版发布。':'测试渠道，仅接收续火 Windows 测试包。';
+      el('releaseChannel').textContent=stable?'会话测试版仅提示正式版发布，不自动替换测试程序。':'测试渠道，仅接收续火 Windows 测试包。';
       const label=id=>data.modules.find(m=>m.id===id)?.label||id;
       for(const m of data.modules){
         const node=el(m.key?m.key+'State':'moduleBase');

@@ -153,6 +153,15 @@ app.whenReady().then(async () => {
   await pause(150);
   assert.match(fs.readFileSync(potionFile,'utf8'), /^[^\n]+\t体力药水\t\+2\n$/);
   report.checks.push('real Flash inventory update records +2, with no repeats, decreases or disabled writes');
+  await evaluate(`window.samples=[]; window.easyReportGameFeature=(kind,v,raw)=>{if(kind==='fps')window.samples.push([v,raw])};true;`);
+  for(const on of [true,true])assert.equal(await evaluate('document.getElementById("movie").easyWatchFps('+on+')'),true);
+  await until(()=>evaluate('window.samples.length>=2'),'frame samples');
+  const batch=await evaluate('window.samples.slice(0,2)');
+  assert.equal(batch[1][1].split(',').length,batch[1][0]-batch[0][0]);
+  assert(batch[1][1].split(',').every(d=>Number.isFinite(Number(d))&&Number(d)>=0));
+  assert.equal(await evaluate('document.getElementById("movie").easyWatchFps(false)'),true);
+  report.checks.push('real Flash ENTER_FRAME timings batched once, repeated watch and stop');
   report.bridgeReadAverageMs=await evaluate('(() => {const movie=document.getElementById("movie"),start=performance.now();for(let i=0;i<100;i++)movie.easyVisibilityRead();return (performance.now()-start)/100;})()');
   finish();
 }).catch(finish);
+

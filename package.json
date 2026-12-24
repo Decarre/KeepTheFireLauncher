@@ -75,6 +75,11 @@
       "package.json",
       "THIRD-PARTY-NOTICES.md"
     ],
+    "asarUnpack": [
+      "src/main/{battle-unit-details-swf,battle-patch-worker,assist-levels-swf,swf-body}.js",
+      "src/flash/{battle-unit-details,battle-effect-cleanup}.json",
+      "node_modules/{lzma-purejs,amdefine,commander}/**/*"
+    ],
     "extraResources": [
       { "from": "resources/native/", "to": ".", "filter": ["ffmpeg.exe"] },
       {

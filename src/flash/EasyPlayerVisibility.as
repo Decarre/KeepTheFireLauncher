@@ -20,6 +20,7 @@ package {
     import flash.utils.getDefinitionByName;
     import flash.utils.getQualifiedClassName;
     import flash.utils.Dictionary;
+    import flash.utils.getTimer;
     import flash.utils.setTimeout;
     import flash.utils.clearTimeout;
 
@@ -39,6 +40,8 @@ package {
         private static var combatButtons:Dictionary = new Dictionary(true);
         private static var fpsStage:Stage;
         private static var fpsFrames:uint;
+        private static var lastTick:int;
+        private static var intervals:Array = [];
         private static var fpsSampleTime:Number;
         public static function install():void {
             if (!ExternalInterface.available) return;
@@ -82,6 +85,8 @@ package {
                 var stage:Stage = gameStage();
                 if (!stage) return false;
                 fpsFrames = 0;
+                lastTick = getTimer();
+                intervals.length = 0;
                 fpsSampleTime = new Date().time;
                 stage.addEventListener(Event.ENTER_FRAME, countFrame);
                 fpsStage = stage;
@@ -89,12 +94,18 @@ package {
             } catch (error:Error) { return false; }
         }
         private static function countFrame(event:Event):void {
+            var tick:int = getTimer();
+            var delta:int = tick - lastTick;
+            lastTick = tick;
+            if (intervals.length < 256) intervals.push(delta);
             if (++fpsFrames % 4 != 0) return;
             var now:Number = new Date().time;
             // The host calculates FPS with its own monotonic clock, outside the speed hook.
             if (now >= fpsSampleTime && now - fpsSampleTime < 900) return;
             fpsSampleTime = now;
-            try { ExternalInterface.call("easyReportGameFeature", "fps", fpsFrames); }
+            var batch:String = intervals.join(",");
+            intervals.length = 0;
+            try { ExternalInterface.call("easyReportGameFeature", "fps", fpsFrames, batch); }
             catch (error:Error) {}
         }
         private static function gameStage():Stage {

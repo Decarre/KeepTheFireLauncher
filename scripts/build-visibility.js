@@ -33,5 +33,5 @@ run('java', [...args, 'src/flash/EasySkillTooltipScroll.as', 'src/flash/skill-to
 run('java', [...args, 'tests/fixtures/VideoProbe.as', 'tests/fixtures/video-probe.abc']);
 run('java', [...args, 'tests/fixtures/SpeedProbe.as', 'tests/fixtures/speed-probe.abc']);
 run('java', [...args, 'tests/fixtures/RenderProbe.as', 'tests/fixtures/render-probe.abc']);
-run('java', [...args, 'tests/fixtures/visibility/ApplicationData.as', 'tests/fixtures/visibility/game-fixture.abc', ...['SetOtherPlayersBodyVisibleCommand', 'LayoutManager', 'StateBarView', 'UserInfoView', 'VisibilityEye', 'BagUtils', 'GiftCommandEvent', 'WelfareHallPanel', 'GiftPopupEvent', 'BoxManager', 'NewOnlineGiftCommand'].map(name => 'tests/fixtures/visibility/' + name + '.as')]);
+run('java', [...args, 'tests/fixtures/visibility/ApplicationData.as', 'tests/fixtures/visibility/game-fixture.abc', ...['SetOtherPlayersBodyVisibleCommand', 'LayoutManager', 'StateBarView', 'UserInfoView', 'VisibilityEye', 'BagUtils', 'GiftCommandEvent', 'WelfareHallPanel', 'GiftPopupEvent', 'BoxManager', 'NewOnlineGiftCommand','FrameDocument'].map(name => 'tests/fixtures/visibility/' + name + '.as')]);
 run('java', [...args, 'tests/fixtures/ninja-window/BoxManager.as', 'tests/fixtures/ninja-window/panel.abc', 'tests/fixtures/ninja-window/NinjaSystemWindow.as', 'tests/fixtures/ninja-window/PanelEvent.as']);

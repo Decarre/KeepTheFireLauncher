@@ -56,3 +56,12 @@ test('rotate to a single previous file and tolerate unavailable folder',async t=
  assert.equal(JSON.parse(await fs.readFile(path.join(dir,'stutter.jsonl.previous'))).value,2);
  assert.equal(await writer(path.join(dir,'absent'))({value:4}),false);
 });
+test('batch p95 and isolated frame stalls exclude inconsistent clocks and reset after tab closes',t=>{
+ const {lag,events,step}=setup(t);
+ lag.frame(4,30);step(1000);
+ lag.frame(4,24,[...Array(23).fill(35),195].join(','),24);
+ assert.equal(events[0].reason,'frame-stall');
+ assert.deepEqual(lag.timing(),[{id:4,frames:24,p95:35,max:195,over100:1}]);
+ step(1000);lag.frame(4,30,'3000,3000',2);assert.deepEqual(lag.timing(),[]);
+ lag.forget(4);assert.deepEqual(lag.timing(),[]);
+});

@@ -18,6 +18,7 @@ async function until(fn, label) { for (let i = 0; i < 120; i++) { const v = awai
 const report = { checks: [] }; let finished = false;
 function finish(error) {
   if (finished) return; finished = true; clearTimeout(deadline); report.passed = !error; if (error) report.error = error.stack;
+  fs.mkdirSync(path.join(root,'.cache/verification'),{recursive:true});
   fs.writeFileSync(path.join(root, '.cache/verification/tabs.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report)); console.log('EASY_VISIBILITY_RESULT:' + (error ? 'FAIL' : 'PASS')); app.exit(error ? 1 : 0);
 }
@@ -125,11 +126,13 @@ app.whenReady().then(async () => {
   report.checks.push('switch broadcasts across windows; same webviews and guest IDs retained, sidebar closes');
   await pause(350);
   assert(await evaluate(first, 'document.getElementById("tab-sidebar").getBoundingClientRect().right <= 1'));
+  fs.mkdirSync(path.join(root,'.cache/verification'),{recursive:true});
   fs.writeFileSync(path.join(root, '.cache/verification/tabs-top.png'), await first.webContents.capturePage().then(i => i.toPNG()));
   await evaluate(launcher, 'window.easyIPC.invoke("set-setting", "tabDisplayMode", "sidebar")');
   await until(async () => await mode(first) === '标签栏：侧栏', 'homepage');
   await evaluate(first, 'document.getElementById("btn-tab-sidebar").click()');
   await pause(350);
+  fs.mkdirSync(path.join(root,'.cache/verification'),{recursive:true});
   fs.writeFileSync(path.join(root, '.cache/verification/tabs-side.png'), await first.webContents.capturePage().then(i => i.toPNG()));
   report.checks.push('homepage setting applies live without recreating game tabs');
   await evaluate(first, 'tabs.slice().forEach(t=>removeTab(t.id)); true');
@@ -141,6 +144,12 @@ app.whenReady().then(async () => {
   await evaluate(first,'document.querySelector(".tab-sidebar-close").click()');
   assert(await evaluate(first,'tabs.length===0 && !document.getElementById("empty-game").hidden'));
   report.checks.push('plain launch creates no guest or tab; center plus opens one; closing all tabs returns to empty without replacement in top/sidebar modes, then reopens and closes normally');
+  const stats=()=>evaluate(launcher,'window.easyIPC.invoke("runtime-health")');
+  await until(async()=> (await stats()).closed>=attached.size,'session teardown');
+  const health=await stats();
+  assert(!health.tabs.some(t=>attached.has(t.id)));
+  assert(!fs.readFileSync(path.join(paths.logs,'KeepTheFireLauncher.log'),'utf8').includes('会话清理异常'));
+  report.sessions={attached:attached.size,closed:health.closed,resets:health.resets,live:health.sessions};
   first.close();
   second.close();
   finish();

@@ -15,7 +15,7 @@ const { patchNinjaPins } = require('./ninja-pins-swf');
 const { isMailboxResource, patchMailbox } = require('./mailbox-swf');
 const { corePattern, isCoreFrameRateResource, patchCoreFrameRate } = require('./core-frame-rate-swf');
 const { peinEffectPattern, isPeinEffectResource, patchPeinEffect } = require('./pein-effect-swf');
-const { battleUnitPattern, isBattleUnitResource, patchBattleUnitDetails } = require('./battle-unit-details-swf');
+const { battleUnitPattern, isBattleUnitResource } = require('./battle-unit-details-swf');
 const { madaraEffectPatterns, isMadaraEffectResource, MADARA_EFFECT_MAX, patchMadaraEffect } = require('./madara-effect-swf');
 const { patchWeaponTraining } = require('./weapon-training-swf');
 const { patchActivityCode } = require('./activity-code-swf');
@@ -23,7 +23,7 @@ const { patchActivityCode } = require('./activity-code-swf');
 const targetResource = url => isEntryResource(url) || isCoreFrameRateResource(url) || isHuntLifeResource(url) || isDamoResource(url) || isRankingStoreResource(url) || isJigsawResource(url) || isFashionResource(url) || isAssistResource(url) || isMapPlayerResource(url) || isSecretRollResource(url) || isFilteredPracticeResource(url) || isMeowQuizResource(url) || isMailboxResource(url) || isPeinEffectResource(url) || isBattleUnitResource(url) || isMadaraEffectResource(url);
 const patchResource = (bytes, url, enabled) => {
   if (isMadaraEffectResource(url)) return patchMadaraEffect(bytes, url);
-  if (isBattleUnitResource(url)) return patchBattleUnitDetails(bytes, enabled('battleStatusDisplay'));
+  if (isBattleUnitResource(url)) return require('./battle-patch-worker').prepare(bytes, enabled('battleStatusDisplay'));
   if (isPeinEffectResource(url)) return patchPeinEffect(bytes);
   if (isCoreFrameRateResource(url)) return patchCoreFrameRate(bytes);
   if (isMailboxResource(url)) return patchMailbox(bytes);
@@ -86,7 +86,7 @@ class VisibilityResource {
       '*://res.huoying.qq.com/*/flash/ninja/NinjaPlugin.swf*',
       '*://res.huoying.qq.com/*/flash/mail/MailPlugin.swf*'
     ] } = {}) {
-    this.contents = contents; this.log = log; this.target = target; this.patch = patch; this.pending = new Set();
+    this.contents = contents; this.log = log; this.target = target; this.patch = patch; this.pending = new Set(); this.epoch = 0;
     this.api = contents.debugger; this.stopped = false;
     this.health=new Map();
     this.enabled = enabled;
@@ -106,6 +106,12 @@ class VisibilityResource {
     this.ready = this.api.sendCommand('Fetch.enable', {patterns})
       .catch(() => { if (!this.stopped) this.log('玩家显示：资源适配初始化失败，保留原游戏资源'); });
   }
+  invalidate() {
+    this.epoch++;
+    this.health.clear();
+    slots.large.cancel(this);
+    slots.movies.cancel(this);
+  }
   stop() {
     if (this.stopped) return;
     this.stopped = true;
@@ -119,6 +125,8 @@ class VisibilityResource {
     const api = this.api, id = request.requestId;
     if (this.pending.has(id)) return;
     this.pending.add(id);
+    const epoch=this.epoch;
+    const stale=()=>epoch!==this.epoch || this.stopped || this.contents.isDestroyed();
     let fulfilled = false,release;
     let feature = '玩家显示', setting = null;
     const madara = isMadaraEffectResource(request.request.url);
@@ -150,7 +158,7 @@ class VisibilityResource {
         const r = request.request;
         if (r.method !== 'GET' || Object.keys(r.headers || {}).some(name => name.toLowerCase() === 'range')) return;
         const data = await this.animations.lookup(this.contents.id, r.url);
-        if (!data || this.stopped || !(this.animations.serving ?? this.animations.enabled)) return;
+        if (!data || stale() || !(this.animations.serving ?? this.animations.enabled)) return;
         await api.sendCommand('Fetch.fulfillRequest', {requestId:id, responseCode:200,
           responseHeaders:[{name:'Content-Type',value:'application/x-shockwave-flash'},
             {name:'Cache-Control',value:'no-store'}], body:data});
@@ -167,16 +175,16 @@ class VisibilityResource {
         (activity||isBattleUnitResource(request.request.url)||isPeinEffectResource(request.request.url))?slots.movies:null;
       if(pool){
         release=await pool.acquire(this);
-        if(this.stopped||this.contents.isDestroyed())return;
+        if(stale())return;
         if(!release){this.health.set(feature,'等待超时');this.log(feature+'：多开资源繁忙，保留原资源');return;}
       }
       const body = await api.sendCommand('Fetch.getResponseBody', { requestId: id });
-      if (this.stopped || this.contents.isDestroyed()) return;
+      if (stale()) return;
       if (body.body.length > sizeLimit * (body.base64Encoded ? 1.34 : 1)) return;
       const bytes = Buffer.from(body.body, body.base64Encoded ? 'base64' : 'utf8');
       if(bytes.length>sizeLimit)return;
       const patched = await this.patch(bytes, request.request.url, this.enabled);
-      if (this.stopped || this.contents.isDestroyed()) return;
+      if (stale()) return;
       if (!patched) {
         this.health.set(feature,'未适配，使用原资源');
         const resourcePath = new URL(request.request.url).pathname;
@@ -188,7 +196,7 @@ class VisibilityResource {
       await api.sendCommand('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: headers, body: patched.toString('base64') });
       this.health.set(feature,'已加载');
       fulfilled = true; if (!this.stopped) this.log(feature + '：Flash 资源已加载');
-    } catch (_) { this.health.set(feature,'加载失败');if (!this.stopped) this.log(feature + '：资源适配失败，保留原游戏资源'); }
+    } catch (_) { if(stale())return; this.health.set(feature,'加载失败');if (!this.stopped) this.log(feature + '：资源适配失败，保留原游戏资源'); }
     finally {
       release?.();
       if (!fulfilled && !this.stopped && !this.contents.isDestroyed()) { try { await api.sendCommand('Fetch.continueRequest', { requestId: id }); } catch (_) {} }

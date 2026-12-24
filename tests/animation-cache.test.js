@@ -359,3 +359,33 @@ test('assist ignores stale downloads and rejects corrupt content',async t=>{
  cache.prime=async(_,u,r)=>{r.chunks.push(fixture);cache.reset();return fixture.length};
  await cache.prepareEffect({},job.url,{},1);assert.equal(cache.records.size,0);
 });
+test('waiting for formation prepares matching local effects only, no other builds or network',async t=>{
+ const {cache,settings,state,calls}=setup(t);
+ cache.update(state,snap(row('11014501',[role,fx])));await idle(cache);
+ const before=calls.length,item=cache.records.get(fx);
+ settings.set('animationMode','assist');cache.reset();
+ item.release='NarutoBeta7.26Build1';
+ state.controller={loginConfirmed:true,readyContexts:new Set([8]),contents:{id:1},battleReplays:{call:async()=>({status:'waiting',stage:'formation',version:item.release})}};
+ await cache.tick();await state.warming;
+ assert.equal(await cache.lookup(1,url(fx)),fixture.toString('base64'));
+ assert.equal(cache.earlyHits,1);assert.equal(cache.hotReads,1);
+ assert.equal(await cache.lookup(1,url(role)),null);
+ assert.equal(await cache.lookup(1,url(fx,2)),null);
+ cache.prepareKnown(1,state,'NarutoBeta7.26Build2');
+ assert.equal(await cache.lookup(1,url(fx)),null);
+ cache.prepareKnown(1,state,undefined);
+ assert.equal(await cache.lookup(1,url(fx)),null);
+ assert.equal(calls.length,before);
+});
+test('two requests share a read but the navigated tab cannot consume its result',async t=>{
+ const {cache,state}=setup(t);
+ const item={key:fx,url:url(fx),size:fixture.length,owners:[]};
+ state.wanted.set(fx,item);cache.records.set(fx,item);
+ const other={...state,wanted:new Map(state.wanted),roster:new Map(),seen:new Map()};
+ cache.clients.set(2,other);
+ let count=0,finish;
+ cache.read=()=>{count++;return new Promise(resolve=>{finish=resolve;});};
+ const a=cache.lookup(1,item.url),b=cache.lookup(2,item.url);
+ state.epoch=2;finish('ok');
+ assert.equal(await a,null);assert.equal(await b,'ok');assert.equal(count,1);assert.equal(cache.reads.size,0);
+});

@@ -61,25 +61,41 @@ class StutterLog {
     for (const id of this.tabs.keys()) this.forget(id);
     this.history = [];
   }
-  frame(id, fps) {
+  timing(){
+    return [...this.tabs].filter(([,t])=>t.pacing).map(([id,t])=>({id,...t.pacing}));
+  }
+  frame(id, fps, timing, count) {
     const t = this.tabs.get(id);
     if (!t || !Number.isFinite(fps) || fps < 0) return;
     const now = this.now();
     const gap = t.last === null ? 0 : now - t.last;
     t.last = now;
     t.gapMs = Math.round(gap);
+    // The Flash clock may be accelerated. Reject mixed/accelerated windows instead of
+    // treating game time as real milliseconds. No IPC is added to individual frames.
+    t.pacing=null;
+    if(gap>0 && typeof timing==='string' && timing.length<=2048 && count>0 && count<=256){
+      const values=timing.split(',').map(Number);
+      const total=values.reduce((a,b)=>a+b,0);
+      if(values.length===count && values.every(n=>Number.isInteger(n)&&n>=0&&n<=60000) &&
+          Math.abs(total-gap)<=Math.max(60,0.15*gap)){
+        values.sort((a,b)=>a-b);
+        t.pacing={frames:count,p95:values[Math.ceil(count*.95)-1],max:values[count-1],over100:values.filter(n=>n>100).length};
+      }
+    }
     t.fps = fps;
     t.slow = fps < 12 || fps < t.baseline * 0.55 ? t.slow + 1 : 0;
     t.baseline = t.baseline ? t.baseline * 0.9 + fps * 0.1 : fps;
     if (gap >= 2800) this.event('fps-gap', id, Math.round(gap));
     else if (t.slow >= 2) this.event('low-fps', id);
+    else if (t.pacing?.over100) this.event('frame-stall',id,t.pacing.max);
   }
   sample(now) {
     if (now - this.lastSample > 35000) this.history = [];
     let system = null;
     try { system = this.metrics(); } catch (_) { /* A process may have exited. */ }
     const tabs = Array.from(this.tabs, ([id,t]) => ({
-      id, fps:t.fps, gapMs:t.gapMs, ageMs:t.last === null ? null : Math.round(now-t.last)
+      id, fps:t.fps, pacing:t.pacing, gapMs:t.gapMs, ageMs:t.last === null ? null : Math.round(now-t.last)
     }));
     this.lastSample = now;
     this.history.push({at:new Date().toISOString(), tabs, system});
@@ -124,8 +140,10 @@ function collect(health) {
       daily:!!c.dailyQueue.active,timed:!!c.dailyQueue.timed?.standaloneBusy()});
   }
   return {processes,tabs,freeMB:Math.round(require('os').freemem()/1048576),
+    sessions:{live:health.controllers.size,closed:health.closedSessions,resets:health.sessionResets,
+      pressure:health.pressure,evictions:health.evictions},
     jobs:health.clock.jobs.size,animation:{diskMB:Math.round(health.animations.used/1048576),
-      hotReads:health.animations.hotReads,diskReads:health.animations.diskReads,deferred:health.animations.deferred,
+      earlyHits:health.animations.earlyHits,notReady:health.animations.notReady,hotReads:health.animations.hotReads,diskReads:health.animations.diskReads,deferred:health.animations.deferred,
       files:health.animations.records?.size,hits:health.animations.hits,misses:health.animations.misses,
       saves:health.animations.saves,failed:health.animations.errors,pending:health.animations.pendingEffects?.size},
     cacheMB:Math.round(health.animations.memory/1048576)};

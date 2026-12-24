@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { createHash } = require('crypto');
 const { decodeMovie } = require('./assist-levels-swf');
-const { readSwfBody } = require('./core-frame-rate-swf');
+const { readSwfBody } = require('./swf-body');
 const battleUnitPattern = '*://res.huoying.qq.com/*/flash/battle/BattlePlugin.swf*';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 let cached;
